@@ -2125,6 +2125,8 @@ interface UserRoleRow {
   cargos?: string[] | null;
   /** De qué cargos ve y responde solicitudes; null = de todos los que ve */
   solicitudes_cargos?: string[] | null;
+  /** De qué cargos ve el mes que viene sin publicar como definitivo; null = de todos */
+  borrador_cargos?: string[] | null;
   /** Solo rol personalizado: qué puede hacer */
   permisos?: string[] | null;
   nombre?: string;
@@ -2134,7 +2136,14 @@ interface UserRoleRow {
 type UserChanges = Partial<
   Pick<
     UserRoleRow,
-    'role' | 'sucursales' | 'areas' | 'cargos' | 'solicitudes_cargos' | 'permisos' | 'nombre'
+    | 'role'
+    | 'sucursales'
+    | 'areas'
+    | 'cargos'
+    | 'solicitudes_cargos'
+    | 'borrador_cargos'
+    | 'permisos'
+    | 'nombre'
   >
 >;
 
@@ -2167,6 +2176,7 @@ function UsersPanel() {
         areas: emptyToNull(r.areas),
         cargos: emptyToNull(r.cargos),
         solicitudes_cargos: emptyToNull(r.solicitudes_cargos),
+        borrador_cargos: emptyToNull(r.borrador_cargos),
       }))
     );
     setLoading(false);
@@ -2502,6 +2512,46 @@ function UsersPanel() {
                                     })
                                   }
                                   className={chip(!!r.solicitudes_cargos?.includes(c))}
+                                >
+                                  {c}
+                                </button>
+                              ))}
+                          </div>
+                        )}
+                        {(perms.has('malla_publicar') || perms.has('malla_borrador')) && (
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span
+                              className="text-xs text-muted-foreground mr-1 w-[60px]"
+                              title="De qué cargos ve la malla del mes que viene antes de publicarla como definitiva"
+                            >
+                              Borrador:
+                            </span>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => saveUser(r.user_id, { borrador_cargos: null })}
+                              className={chip(!r.borrador_cargos)}
+                            >
+                              Todos
+                            </button>
+                            {allCargos
+                              .filter(
+                                (c) =>
+                                  !r.cargos ||
+                                  r.cargos.includes(c) ||
+                                  !!r.borrador_cargos?.includes(c)
+                              )
+                              .map((c) => (
+                                <button
+                                  key={c}
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() =>
+                                    saveUser(r.user_id, {
+                                      borrador_cargos: toggleIn(r.borrador_cargos, c),
+                                    })
+                                  }
+                                  className={chip(!!r.borrador_cargos?.includes(c))}
                                 >
                                   {c}
                                 </button>

@@ -30,6 +30,8 @@ interface AuthContextValue {
   allowedCargos: string[] | null;
   /** Cargos de los que ve y responde solicitudes; null = todos los que ve */
   solicitudesCargos: string[] | null;
+  /** De qué cargos ve el mes que viene sin publicar; null = de todos */
+  borradorCargos: string[] | null;
   /** Sucursales que puede ver esta persona; null = todas */
   allowedSucursales: string[] | null;
   /** true cuando el usuario llegó desde el enlace de "olvidé mi contraseña" */
@@ -74,6 +76,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [allowedCargos, setAllowedCargos] = useState<string[] | null>(null);
   const [allowedAreas, setAllowedAreas] = useState<string[] | null>(null);
   const [solicitudesCargos, setSolicitudesCargos] = useState<string[] | null>(null);
+  const [borradorCargos, setBorradorCargos] = useState<string[] | null>(null);
   const [permisos, setPermisos] = useState<string[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [recoveringPassword, setRecoveringPassword] = useState(false);
@@ -86,6 +89,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setAllowedCargos(null);
         setAllowedAreas(null);
         setSolicitudesCargos(null);
+        setBorradorCargos(null);
         setPermisos(null);
         return;
       }
@@ -111,6 +115,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setAllowedCargos(keep(listOrNull(data?.cargos)));
       setAllowedAreas(keep(listOrNull(data?.areas)));
       setSolicitudesCargos(keep(listOrNull(data?.solicitudes_cargos)));
+      setBorradorCargos(keep(listOrNull(data?.borrador_cargos)));
       setPermisos(keep((data?.permisos as string[] | null) ?? null));
       setRole((data?.role as UserRole) ?? 'pendiente');
     },
@@ -234,6 +239,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         allowedAreas,
         allowedCargos,
         solicitudesCargos,
+        borradorCargos,
         recoveringPassword,
         signIn,
         signUp,
