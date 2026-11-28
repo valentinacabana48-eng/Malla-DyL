@@ -142,12 +142,22 @@ export default function MallaContent() {
 
   // ─── Publicar para Mis turnos (por sucursal y mes) ─────────────────────────
   const [showPublishModal, setShowPublishModal] = useState(false);
+  // Con varias sucursales elegidas se publican de a una, cambiando de sucursal en la ventana
+  const publishOpciones = useMemo(
+    () => selectedSucursales.filter((s) => !allowedSucursales || allowedSucursales.includes(s)),
+    [selectedSucursales, allowedSucursales]
+  );
+  const [publishElegida, setPublishElegida] = useState<string | null>(null);
   const publishSucursal =
     selectedSucursales.length === 1
       ? selectedSucursales[0]
-      : allowedSucursales?.length === 1
-        ? allowedSucursales[0]
-        : null;
+      : publishOpciones.length > 1
+        ? publishElegida && publishOpciones.includes(publishElegida)
+          ? publishElegida
+          : publishOpciones[0]
+        : allowedSucursales?.length === 1
+          ? allowedSucursales[0]
+          : null;
   const canPublish =
     can('malla_publicar') &&
     !!publishSucursal &&
@@ -525,7 +535,7 @@ export default function MallaContent() {
               type="button"
               onClick={() => setShowPublishModal(true)}
               disabled={!canPublish}
-              title={canPublish ? undefined : 'Elige una sola sucursal para publicar su malla'}
+              title={canPublish ? undefined : 'Elige en Sucursal cuál quieres publicar'}
               className="relative flex-1 lg:flex-none flex items-center justify-center gap-1.5 lg:gap-2 bg-indigo-600 text-white px-2 lg:px-4 py-2.5 rounded-xl text-sm font-semibold hover:bg-indigo-700 active:scale-95 transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed"
               style={{ boxShadow: '0 2px 8px rgba(79,70,229,0.3)' }}
             >
@@ -812,9 +822,12 @@ export default function MallaContent() {
       )}
       {showPublishModal && canPublish && (
         <PublishModal
+          key={publishSucursal ?? ''}
           state={publishState}
           monthLabel={selectedMes}
           areas={selectedAreas}
+          sucursales={publishOpciones.length > 1 ? publishOpciones : undefined}
+          onSucursalChange={setPublishElegida}
           onClose={() => setShowPublishModal(false)}
         />
       )}
