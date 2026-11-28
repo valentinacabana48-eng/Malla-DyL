@@ -35,7 +35,7 @@ import MallaSummary from './MallaSummary';
 import { CoberturaHorasDia } from './CoberturaHoras';
 import LockToggle from '@/components/LockToggle';
 import { useSharedLock } from '@/hooks/useSharedLock';
-import { useMesSinPublicar } from '@/hooks/useMesSinPublicar';
+import { seVeEnMes, useMesSinPublicar } from '@/hooks/useMesSinPublicar';
 import BulkShiftModal from './BulkShiftModal';
 import MallaExcelPanel from './MallaExcelPanel';
 import MallaDownloadModal from './MallaDownloadModal';
@@ -288,6 +288,7 @@ export default function MallaContent() {
   );
 
   // Sin «Publicar»: un mes que viene solo se ve en las sucursales donde ya es definitivo
+  // (o, con cargos elegidos en «Borrador», solo el borrador de esos cargos)
   const sucursalesPublicadas = useMesSinPublicar(monthLabelToKey(selectedMes));
 
   // Para sumar los extras a la impresión del día: misma sucursal, área y cargo elegidos
@@ -306,7 +307,7 @@ export default function MallaContent() {
   const filteredWorkers = useMemo(() => {
     return workers.filter((w) => {
       if (w.estado !== 'Activo') return false;
-      if (sucursalesPublicadas && !sucursalesPublicadas.has(w.sucursal)) return false;
+      if (!seVeEnMes(sucursalesPublicadas, w)) return false;
       if (selectedAreas.length > 0 && !selectedAreas.includes(w.area)) return false;
       if (selectedSucursales.length > 0 && !selectedSucursales.includes(w.sucursal)) return false;
       if (selectedCargos.length > 0 && !selectedCargos.includes(w.cargo)) return false;
