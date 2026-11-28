@@ -249,12 +249,17 @@ export function PublishModal({
   monthLabel,
   onClose,
   areas = [],
+  sucursales,
+  onSucursalChange,
 }: {
   state: PublishState;
   monthLabel: string;
   onClose: () => void;
   /** Áreas elegidas en la malla: los avisos muestran solo esas ([] = todas) */
   areas?: string[];
+  /** Varias sucursales elegidas en la malla: se cambia entre ellas para publicar cada una */
+  sucursales?: string[];
+  onSucursalChange?: (s: string) => void;
 }) {
   const { getAllNonWorkingTypes } = useAppContext();
   const { sucursal, monthKey, publishedAt, pending, snapshots, current, sucursalWorkers } = state;
@@ -471,6 +476,30 @@ export function PublishModal({
             <p className="text-sm text-muted-foreground">
               {sucursal} · {monthLabel}
             </p>
+            {sucursales && sucursales.length > 1 && (
+              <div className="flex flex-wrap gap-1.5 mt-2" role="tablist" aria-label="Sucursal">
+                {sucursales.map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    role="tab"
+                    aria-selected={s === sucursal}
+                    disabled={publishing}
+                    onClick={() => {
+                      setResult(null);
+                      onSucursalChange?.(s);
+                    }}
+                    className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
+                      s === sucursal
+                        ? 'bg-indigo-600 text-white border-indigo-600'
+                        : 'bg-card text-foreground border-border hover:bg-muted'
+                    }`}
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
           <button
             type="button"
