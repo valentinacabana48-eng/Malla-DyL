@@ -360,28 +360,31 @@ export default function MallaContent() {
       }
       return true;
     });
-    // Personas nuevas (sin nada el mes anterior) con días vacíos este mes: al final y juntas.
+    // Personas nuevas (sin el mes anterior completo) con días vacíos este mes: al final y juntas.
     // Cuando tienen todos los días del mes puestos vuelven a su lugar por nombre.
     const monthKey = monthLabelToKey(selectedMes);
     const [y, m] = monthKey.split('-').map(Number);
     const prev = new Date(y, m - 2, 1);
     const prevKey = `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, '0')}`;
+    const prevDays = new Date(y, m - 1, 0).getDate();
     // Mientras el mes anterior no esté cargado no se sabe quién es nueva: nadie se mueve
     const prevSched = scheduleData[prevKey];
     if (!prevSched) return lista;
     const sched = scheduleData[monthKey] || {};
     const special = specialDays[monthKey] || {};
     const prevSpecial = specialDays[prevKey] || {};
-    const pendiente = (w: Worker) => {
-      const tuvoAlgo =
-        (prevSched[w.id] || []).some(Boolean) ||
-        Object.values(prevSpecial[w.id] || {}).some(Boolean);
-      if (tuvoAlgo) return false;
-      const dias = sched[w.id] || [];
-      const esp = special[w.id] || {};
-      for (let d = 0; d < daysInMonth; d++) if (!dias[d] && !esp[d]) return true;
-      return false;
+    // Todos los días con algo puesto: turno, libre, permiso, vacaciones, licencia…
+    const completo = (
+      dias: ShiftCode[] | undefined,
+      esp: Record<number, string> | undefined,
+      total: number
+    ) => {
+      for (let d = 0; d < total; d++) if (!dias?.[d] && !esp?.[d]) return false;
+      return true;
     };
+    const pendiente = (w: Worker) =>
+      !completo(prevSched[w.id], prevSpecial[w.id], prevDays) &&
+      !completo(sched[w.id], special[w.id], daysInMonth);
     const pendientes = new Set(lista.filter(pendiente).map((w) => w.id));
     if (pendientes.size === 0) return lista;
     return [...lista].sort(
