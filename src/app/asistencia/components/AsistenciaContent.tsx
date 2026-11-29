@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { getSupabase } from '@/lib/supabase/client';
 import { fetchAll } from '@/lib/supabase/fetchAll';
-import { useAppContext } from '@/context/AppContext';
+import { useAppContext, INICIO_TARDE_GENERAL } from '@/context/AppContext';
 import {
   getDatesInRange,
   getTodayStr,
@@ -278,6 +278,7 @@ export default function AsistenciaContent() {
     globalCargo,
     getLicenciaTurno,
     isMonthLoaded,
+    getInicioTarde,
   } = useAppContext();
 
   const defaultStart = getDefaultStartDate();
@@ -452,8 +453,10 @@ export default function AsistenciaContent() {
         const shift = shifts[shiftCode];
         if (!shift || !shift.start) return false;
         const startHour = parseInt(shift.start.split(':')[0], 10);
-        if (filterTurno === 'AM') return startHour < 12;
-        if (filterTurno === 'Tarde') return startHour >= 12;
+        // Desde qué hora es tarde en su sucursal (Ajustes); si no está, desde las 12:00
+        const tardeDesde = getInicioTarde(w.sucursal, INICIO_TARDE_GENERAL);
+        if (filterTurno === 'AM') return startHour < tardeDesde;
+        if (filterTurno === 'Tarde') return startHour >= tardeDesde;
         return false;
       });
       return hasMatchingTurno;

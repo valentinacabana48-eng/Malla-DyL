@@ -313,7 +313,14 @@ export interface Sucursal {
   pasillos: string[];
   /** Bodegas de la sucursal, para asignárselas a las trabajadoras que trabajan en bodega */
   bodegas: string[];
+  /** Hora (0–23) desde la que un turno cuenta como de tarde; sin valor = como siempre */
+  inicioTarde?: number | null;
 }
+
+/** Hora desde la que un turno cuenta como de tarde en el Resumen y la hoja del día */
+export const INICIO_TARDE_RESUMEN = 11;
+/** Hora desde la que un turno cuenta como de tarde en Mis turnos, Asistencia y la sugerencia */
+export const INICIO_TARDE_GENERAL = 12;
 
 /** "3" → "Pasillo 3"; si ya dice "Pasillo…" lo deja igual */
 export function pasilloLabel(p: string): string {
@@ -693,16 +700,25 @@ interface AppContextValue {
     overrideMonthKey?: string
   ) => void;
   getSpecialDaysForWorker: (workerId: string) => Record<number, string>;
-  addSucursal: (name: string, cajas?: number, pasillos?: string[], bodegas?: string[]) => void;
+  addSucursal: (
+    name: string,
+    cajas?: number,
+    pasillos?: string[],
+    bodegas?: string[],
+    inicioTarde?: number | null
+  ) => void;
   updateSucursal: (
     oldName: string,
     newName: string,
     cajas?: number,
     pasillos?: string[],
-    bodegas?: string[]
+    bodegas?: string[],
+    inicioTarde?: number | null
   ) => void;
   deleteSucursal: (name: string) => void;
   getSucursalCajas: (name: string) => number;
+  /** Hora desde la que un turno es de tarde en esa sucursal; si no la tiene, `fallback` */
+  getInicioTarde: (sucursal: string | null | undefined, fallback: number) => number;
   addArea: (name: string) => void;
   updateArea: (oldName: string, newName: string) => void;
   deleteArea: (name: string) => void;
@@ -1260,6 +1276,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               cajas: r.cajas as number,
               pasillos: Array.isArray(r.pasillos) ? (r.pasillos as string[]) : [],
               bodegas: Array.isArray(r.bodegas) ? (r.bodegas as string[]) : [],
+              inicioTarde: typeof r.inicio_tarde === 'number' ? r.inicio_tarde : null,
             }))
           );
         }
@@ -1949,14 +1966,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   // ── Sucursales ──
   const addSucursal = useCallback(
-    async (name: string, cajas: number = 20, pasillos: string[] = [], bodegas: string[] = []) => {
+    async (
+      name: string,
+      cajas: number = 20,
+      pasillos: string[] = [],
+      bodegas: string[] = [],
+      inicioTarde: number | null = null
+    ) => {
       setSucursales((prev) =>
-        prev.some((s) => s.name === name) ? prev : [...prev, { name, cajas, pasillos, bodegas }]
+        prev.some((s) => s.name === name)
+          ? prev
+          : [...prev, { name, cajas, pasillos, bodegas, inicioTarde }]
       );
       await dbWrite(
         supabase
           .from('sucursales')
-          .upsert({ name, cajas, pasillos, bodegas }, { onConflict: 'name' }),
+          .upsert(
+            { name, cajas, pasillos, bodegas, inicio_tarde: inicioTarde },
+            { onConflict: 'name' }
+          ),
         'la sucursal'
       );
     },
@@ -1969,11 +1997,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       newName: string,
       cajas?: number,
       pasillos?: string[],
-      bodegas?: string[]
+      bodegas?: string[],
+      inicioTarde?: number | null
     ) => {
       const current = sucursales.find((s) => s.name === oldName);
       const newPasillos = pasillos ?? current?.pasillos ?? [];
       const newBodegas = bodegas ?? current?.bodegas ?? [];
+      const newInicioTarde =
+        inicioTarde !== undefined ? inicioTarde : (current?.inicioTarde ?? null);
       setSucursales((prev) =>
         prev.map((s) =>
           s.name === oldName
@@ -1982,6 +2013,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
                 cajas: cajas !== undefined ? cajas : s.cajas,
                 pasillos: newPasillos,
                 bodegas: newBodegas,
+                inicioTarde: newInicioTarde,
               }
             : s
         )
@@ -2036,12 +2068,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const newCajas = cajas !== undefined ? cajas : 20;
         const ok =
           (await dbWrite(
-            supabase
-              .from('sucursales')
-              .upsert(
-                { name: newName, cajas: newCajas, pasillos: newPasillos, bodegas: newBodegas },
-                { onConflict: 'name' }
-              ),
+            supabase.from('sucursales').upsert(
+              {
+                name: newName,
+                cajas: newCajas,
+                pasillos: newPasillos,
+                bodegas: newBodegas,
+                inicio_tarde: newInicioTarde,
+              },
+              { onConflict: 'name' }
+            ),
             'la sucursal'
           )) &&
           (await dbWrite(
@@ -2056,7 +2092,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           toast.error(
             'El cambio de nombre quedó incompleto. Recarga la página y revisa la sucursal.'
           );
-      } else if (cajas !== undefined || pasillos !== undefined || bodegas !== undefined) {
+      } else if (
+        cajas !== undefined ||
+        pasillos !== undefined ||
+        bodegas !== undefined ||
+        inicioTarde !== undefined
+      ) {
         await dbWrite(
           supabase
             .from('sucursales')
@@ -2064,6 +2105,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               ...(cajas !== undefined ? { cajas } : {}),
               ...(pasillos !== undefined ? { pasillos } : {}),
               ...(bodegas !== undefined ? { bodegas } : {}),
+              ...(inicioTarde !== undefined ? { inicio_tarde: inicioTarde } : {}),
             })
             .eq('name', oldName),
           'la sucursal'
@@ -2082,6 +2124,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       );
     },
     [supabase]
+  );
+
+  // Hora desde la que un turno es de tarde en esa sucursal (si no la tiene, la de siempre)
+  const getInicioTarde = useCallback(
+    (name: string | null | undefined, fallback: number): number => {
+      const h = sucursales.find((s) => s.name === name)?.inicioTarde;
+      return typeof h === 'number' ? h : fallback;
+    },
+    [sucursales]
   );
 
   const getSucursalCajas = useCallback(
@@ -2724,6 +2775,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         updateSucursal,
         deleteSucursal,
         getSucursalCajas,
+        getInicioTarde,
         addArea,
         updateArea,
         deleteArea,

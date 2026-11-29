@@ -38,6 +38,7 @@ import {
   esHoraColacion,
   TODAS_SUCURSALES,
   type ColacionHorasArea,
+  INICIO_TARDE_RESUMEN,
 } from '@/context/AppContext';
 import { useAuth, type UserRole } from '@/context/AuthContext';
 import { ALL_PERMS, PERM_GROUPS, permsFor, type Perm } from '@/lib/permisos';
@@ -662,15 +663,49 @@ function BodegasInput({ value, onChange }: { value: string; onChange: (v: string
   );
 }
 
+const horaLabel = (h: number) => `${String(h).padStart(2, '0')}:00`;
+
+/** Desde qué hora un turno cuenta como de tarde en la sucursal ('' = como siempre) */
+function InicioTardeSelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <div className="w-full flex flex-col gap-1">
+      <label className="text-xs text-muted-foreground">
+        Turno de tarde desde (los que entran antes son de mañana):
+      </label>
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="w-full sm:w-64 px-3 py-1.5 bg-background border border-border rounded-lg text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+      >
+        <option value="">Como siempre ({horaLabel(INICIO_TARDE_RESUMEN)})</option>
+        {Array.from({ length: 12 }, (_, i) => i + 8).map((h) => (
+          <option key={h} value={String(h)}>
+            {horaLabel(h)}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+const parseInicioTarde = (v: string): number | null => (v === '' ? null : parseInt(v, 10));
+
 interface SucursalManagerProps {
   sucursales: Sucursal[];
-  onAdd: (name: string, cajas: number, pasillos: string[], bodegas: string[]) => void;
+  onAdd: (
+    name: string,
+    cajas: number,
+    pasillos: string[],
+    bodegas: string[],
+    inicioTarde: number | null
+  ) => void;
   onUpdate: (
     oldName: string,
     newName: string,
     cajas: number,
     pasillos: string[],
-    bodegas: string[]
+    bodegas: string[],
+    inicioTarde: number | null
   ) => void;
   onDelete: (name: string) => void;
 }
@@ -681,11 +716,13 @@ function SucursalManager({ sucursales, onAdd, onUpdate, onDelete }: SucursalMana
   const [newCajas, setNewCajas] = useState(20);
   const [newPasillos, setNewPasillos] = useState('');
   const [newBodegas, setNewBodegas] = useState('');
+  const [newInicioTarde, setNewInicioTarde] = useState('');
   const [editingItem, setEditingItem] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
   const [editCajas, setEditCajas] = useState(20);
   const [editPasillos, setEditPasillos] = useState('');
   const [editBodegas, setEditBodegas] = useState('');
+  const [editInicioTarde, setEditInicioTarde] = useState('');
   const [deletingItem, setDeletingItem] = useState<string | null>(null);
   const [error, setError] = useState('');
 
@@ -704,11 +741,18 @@ function SucursalManager({ sucursales, onAdd, onUpdate, onDelete }: SucursalMana
       setError('El número de cajas debe ser al menos 1.');
       return;
     }
-    onAdd(trimmed, newCajas, parsePasillos(newPasillos), parsePasillos(newBodegas));
+    onAdd(
+      trimmed,
+      newCajas,
+      parsePasillos(newPasillos),
+      parsePasillos(newBodegas),
+      parseInicioTarde(newInicioTarde)
+    );
     setNewName('');
     setNewCajas(20);
     setNewPasillos('');
     setNewBodegas('');
+    setNewInicioTarde('');
     setShowForm(false);
     setError('');
   }
@@ -733,7 +777,8 @@ function SucursalManager({ sucursales, onAdd, onUpdate, onDelete }: SucursalMana
       trimmed,
       editCajas,
       parsePasillos(editPasillos),
-      parsePasillos(editBodegas)
+      parsePasillos(editBodegas),
+      parseInicioTarde(editInicioTarde)
     );
     setEditingItem(null);
     setError('');
@@ -796,6 +841,7 @@ function SucursalManager({ sucursales, onAdd, onUpdate, onDelete }: SucursalMana
             </div>
             <PasillosInput value={newPasillos} onChange={setNewPasillos} />
             <BodegasInput value={newBodegas} onChange={setNewBodegas} />
+            <InicioTardeSelect value={newInicioTarde} onChange={setNewInicioTarde} />
             <button
               type="submit"
               className="flex items-center gap-1.5 bg-secondary text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-blue-700 transition-all"
@@ -811,6 +857,7 @@ function SucursalManager({ sucursales, onAdd, onUpdate, onDelete }: SucursalMana
                 setNewCajas(20);
                 setNewPasillos('');
                 setNewBodegas('');
+                setNewInicioTarde('');
                 setError('');
               }}
               className="px-3 py-2 rounded-lg text-sm text-muted-foreground hover:bg-muted transition-colors"
@@ -871,6 +918,7 @@ function SucursalManager({ sucursales, onAdd, onUpdate, onDelete }: SucursalMana
                   </div>
                   <PasillosInput value={editPasillos} onChange={setEditPasillos} />
                   <BodegasInput value={editBodegas} onChange={setEditBodegas} />
+                  <InicioTardeSelect value={editInicioTarde} onChange={setEditInicioTarde} />
                   <button
                     type="submit"
                     className="flex items-center gap-1 bg-secondary text-white px-3 py-1.5 rounded-lg text-xs font-semibold hover:bg-blue-700 transition-all"
@@ -913,6 +961,11 @@ function SucursalManager({ sucursales, onAdd, onUpdate, onDelete }: SucursalMana
                         {suc.bodegas.length} bodega{suc.bodegas.length !== 1 ? 's' : ''}
                       </span>
                     )}
+                    {typeof suc.inicioTarde === 'number' && (
+                      <span className="whitespace-nowrap text-xs bg-amber-50 text-amber-700 px-2 py-0.5 rounded-full font-semibold">
+                        Tarde desde {horaLabel(suc.inicioTarde)}
+                      </span>
+                    )}
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
                     <button
@@ -922,6 +975,9 @@ function SucursalManager({ sucursales, onAdd, onUpdate, onDelete }: SucursalMana
                         setEditCajas(suc.cajas);
                         setEditPasillos(suc.pasillos.join(', '));
                         setEditBodegas(suc.bodegas.join(', '));
+                        setEditInicioTarde(
+                          typeof suc.inicioTarde === 'number' ? String(suc.inicioTarde) : ''
+                        );
                         setShowForm(false);
                         setError('');
                       }}
