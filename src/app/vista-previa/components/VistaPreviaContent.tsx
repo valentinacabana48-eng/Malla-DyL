@@ -24,6 +24,7 @@ import {
 import MultiSelect from '@/components/ui/MultiSelect';
 import { useAuth } from '@/context/AuthContext';
 import { useCargoOptions } from '@/hooks/useCargoOptions';
+import { seVeEnMes, useMesSinPublicar } from '@/hooks/useMesSinPublicar';
 
 const MESES_MINUSCULA = [
   'enero',
@@ -983,17 +984,21 @@ export default function VistaPreviaContent() {
 
   const cargoOptions = useCargoOptions(selectedAreas, selectedCargos, setSelectedCargos);
 
+  // Igual que en la Malla: un mes que viene sin publicar no muestra a quien no se ve
+  const sinPublicar = useMesSinPublicar(monthLabelToKey(exportMes));
+
   const filteredWorkers = useMemo(() => {
     const query = normalizeText(searchName);
     return workers.filter((w) => {
       if (w.estado !== 'Activo') return false;
+      if (!seVeEnMes(sinPublicar, w)) return false;
       if (selectedAreas.length > 0 && !selectedAreas.includes(w.area)) return false;
       if (selectedSucursales.length > 0 && !selectedSucursales.includes(w.sucursal)) return false;
       if (selectedCargos.length > 0 && !selectedCargos.includes(w.cargo)) return false;
       if (query && !normalizeText(w.name).includes(query)) return false;
       return true;
     });
-  }, [workers, selectedAreas, selectedSucursales, selectedCargos, searchName]);
+  }, [workers, selectedAreas, selectedSucursales, selectedCargos, searchName, sinPublicar]);
 
   // Si la búsqueda deja una sola trabajadora, se elige sola
   React.useEffect(() => {
@@ -1003,8 +1008,8 @@ export default function VistaPreviaContent() {
   }, [searchName, filteredWorkers]);
 
   const selectedWorker = useMemo(
-    () => workers.find((w) => w.id === selectedWorkerId) || null,
-    [workers, selectedWorkerId]
+    () => workers.find((w) => w.id === selectedWorkerId && seVeEnMes(sinPublicar, w)) || null,
+    [workers, selectedWorkerId, sinPublicar]
   );
 
   const workerSchedule = useMemo(() => {

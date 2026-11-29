@@ -3,6 +3,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { ShieldCheck, CheckCircle2, XCircle, Search, Info } from 'lucide-react';
 import { useAppContext, monthLabelToKey, MESES } from '@/context/AppContext';
 import { evaluateMonth, MAX_CONSECUTIVE_DAYS, MIN_SUNDAYS_OFF } from '@/lib/compliance';
+import { seVeEnMes, useMesSinPublicar } from '@/hooks/useMesSinPublicar';
 
 interface ComplianceRule {
   id: string;
@@ -95,9 +96,13 @@ export default function CumplimientoContent() {
     return specialDays[monthKey] || {};
   }, [specialDays, selectedMes]);
 
+  // Igual que en la Malla: un mes que viene sin publicar no muestra a quien no se ve
+  const sinPublicar = useMesSinPublicar(monthLabelToKey(selectedMes));
+
   const complianceData = useMemo<WorkerCompliance[]>(() => {
     const activeWorkers = workers.filter((w) => {
       if (w.estado !== 'Activo') return false;
+      if (!seVeEnMes(sinPublicar, w)) return false;
       if (selectedSucursal !== 'Todas' && w.sucursal !== selectedSucursal) return false;
       if (selectedArea !== 'Todas' && w.area !== selectedArea) return false;
       if (nameSearch.trim()) {
@@ -255,6 +260,7 @@ export default function CumplimientoContent() {
     });
   }, [
     workers,
+    sinPublicar,
     currentMonthSchedule,
     currentMonthSpecialDays,
     scheduleData,
