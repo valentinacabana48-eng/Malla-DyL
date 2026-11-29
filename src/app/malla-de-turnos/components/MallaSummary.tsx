@@ -1,5 +1,5 @@
 'use client';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   BarChart2,
   ArrowDownToLine,
@@ -262,17 +262,53 @@ function contarCierre(salidas: number[]): { cierran: number; hora: string | null
   return { cierran: salidas.filter((s) => s >= ultima - MARGEN_CIERRE).length, hora };
 }
 
+/** De mañana, largo (entra antes de la tarde y se queda hasta el cierre) o de tarde */
+export type GrupoTurno = 'manana' | 'largo' | 'tarde';
+
+/**
+ * Clasifica un turno. `inicioTarde` es la hora de la sucursal; `conLargos` solo si la sucursal
+ * tiene su hora en Ajustes. `ultimaSalida` es la salida más tarde del día (en minutos).
+ */
+export function grupoTurno(
+  startMin: number,
+  salida: number | null,
+  inicioTarde: number,
+  conLargos: boolean,
+  ultimaSalida: number | null
+): GrupoTurno {
+  if (startMin >= inicioTarde * 60) return 'tarde';
+  if (
+    conLargos &&
+    salida !== null &&
+    ultimaSalida !== null &&
+    salida >= ultimaSalida - MARGEN_CIERRE
+  )
+    return 'largo';
+  return 'manana';
+}
+
+/** Clasificador de turnos de una sucursal, con la salida más tarde del día */
+export type Clasificar = (
+  sucursal: string,
+  start: string,
+  end: string,
+  ultimaSalida: number | null
+) => GrupoTurno;
+
 // Returns per-day, per-hour entry counts for a week range
+// (hourMap: los de mañana y tarde; largoMap: los largos, por la hora en que entran)
 function buildWeeklySummary(
   workers: Worker[],
   resolveDay: (day: number) => DaySource,
   shifts: Record<string, Shift>,
   startDay: number,
   endDay: number,
-  extrasDe: (day: number) => { start: string; end: string }[] = () => []
+  clasificar: Clasificar,
+  extrasDe: (day: number) => { start: string; end: string; sucursal: string }[] = () => []
 ): {
   day: number;
   hourMap: Record<string, number>;
+  largoMap: Record<string, number>;
   descanso: number;
   cierran: number;
   horaCierre: string | null;
@@ -282,11 +318,14 @@ function buildWeeklySummary(
   for (let d = startDay; d <= endDay; d++) {
     const { scheduleData, specialDaysData, dayIdx } = resolveDay(d);
     const hourMap: Record<string, number> = {};
+    const largoMap: Record<string, number> = {};
     HOUR_SLOTS.forEach((h) => {
       hourMap[h] = 0;
+      largoMap[h] = 0;
     });
     let descanso = 0;
     const salidas: number[] = [];
+    const entradas: { start: string; end: string; sucursal: string }[] = [];
 
     workers.forEach((w) => {
       const sched = scheduleData[w.id] || [];
@@ -301,25 +340,33 @@ function buildWeeklySummary(
       if (!shiftCode) return;
       const shift = shifts[shiftCode];
       if (!shift) return;
-      const startH = slotHour(shift.start);
-      HOUR_SLOTS.forEach((h) => {
-        if (slotHour(h) === startH) hourMap[h]++;
-      });
-      const salida = salidaMins(shift.start, shift.end);
-      if (salida !== null) salidas.push(salida);
+      entradas.push({ start: shift.start, end: shift.end, sucursal: w.sucursal });
     });
     // Los extras del día también cuentan en la hora en que entran y en cuántas cierran
-    extrasDe(d).forEach((e) => {
-      const startH = slotHour(e.start);
-      HOUR_SLOTS.forEach((h) => {
-        if (slotHour(h) === startH) hourMap[h]++;
-      });
+    extrasDe(d).forEach((e) => entradas.push(e));
+
+    entradas.forEach((e) => {
       const salida = salidaMins(e.start, e.end);
       if (salida !== null) salidas.push(salida);
     });
+    const ultima = salidas.length > 0 ? Math.max(...salidas) : null;
+    entradas.forEach((e) => {
+      const startH = slotHour(e.start);
+      const map = clasificar(e.sucursal, e.start, e.end, ultima) === 'largo' ? largoMap : hourMap;
+      HOUR_SLOTS.forEach((h) => {
+        if (slotHour(h) === startH) map[h]++;
+      });
+    });
 
     const cierre = contarCierre(salidas);
-    result.push({ day: d, hourMap, descanso, cierran: cierre.cierran, horaCierre: cierre.hora });
+    result.push({
+      day: d,
+      hourMap,
+      largoMap,
+      descanso,
+      cierran: cierre.cierran,
+      horaCierre: cierre.hora,
+    });
   }
   return result;
 }
@@ -381,20 +428,71 @@ const TOTAL_ROW_STYLE: React.CSSProperties = {
   borderBottom: '1px solid #d1d5db',
 };
 
-export function DaySheet({ workerDetails: lista }: { workerDetails: WorkerShiftDetail[] }) {
-  // Desde qué hora es tarde: lo de cada sucursal (en Ajustes), o desde las 11:00
+const GRUPO_ORDEN: GrupoTurno[] = ['manana', 'largo', 'tarde'];
+const GRUPO_TOTAL: Record<GrupoTurno, string> = {
+  manana: 'Total mañana',
+  largo: 'Total largos',
+  tarde: 'Total tarde',
+};
+const GRUPO_HEADER_STYLE: Record<GrupoTurno, React.CSSProperties> = {
+  manana: {},
+  largo: {
+    background: '#f0fdf4',
+    borderBottom: '1px solid #bbf7d0',
+    borderTop: '2px solid #22c55e',
+    color: '#15803d',
+  },
+  tarde: {
+    background: '#fff7ed',
+    borderBottom: '1px solid #fed7aa',
+    borderTop: '2px solid #fb923c',
+    color: '#c2410c',
+  },
+};
+
+/** Clasificador de turnos según la hora de tarde de cada sucursal (Ajustes) */
+export function useClasificar(): Clasificar {
   const { getInicioTarde } = useAppContext();
-  const isTardeShift = (w: WorkerShiftDetail) =>
-    startMins(w) >= getInicioTarde(w.sucursal, INICIO_TARDE_RESUMEN) * 60;
-  // Primero los de mañana y después los de tarde, cada grupo en el orden en que vienen
-  const workerDetails = [
-    ...lista.filter((w) => !isTardeShift(w)),
-    ...lista.filter((w) => isTardeShift(w)),
-  ];
+  return useCallback(
+    (sucursal, start, end, ultimaSalida) => {
+      const propia = getInicioTarde(sucursal, -1);
+      return grupoTurno(
+        timeToMinutes(start),
+        salidaMins(start, end),
+        propia >= 0 ? propia : INICIO_TARDE_RESUMEN,
+        propia >= 0,
+        ultimaSalida
+      );
+    },
+    [getInicioTarde]
+  );
+}
+
+export function DaySheet({ workerDetails: lista }: { workerDetails: WorkerShiftDetail[] }) {
+  // Mañana, largos y tarde según la hora de tarde de cada sucursal (en Ajustes)
+  const { getInicioTarde } = useAppContext();
+  const clasificar = useClasificar();
+  const salidas = lista
+    .map((w) => salidaMins(w.start, w.end))
+    .filter((x): x is number => x !== null);
+  const ultima = salidas.length > 0 ? Math.max(...salidas) : null;
+  const grupoDe = (w: WorkerShiftDetail) => clasificar(w.sucursal, w.start, w.end, ultima);
+  // Primero los de mañana, después los largos y al final los de tarde, cada grupo en su orden
+  const workerDetails = GRUPO_ORDEN.flatMap((g) => lista.filter((w) => grupoDe(w) === g));
+  const grupos = workerDetails.map(grupoDe);
+  const cuenta = (g: GrupoTurno) => grupos.filter((x) => x === g).length;
+  const mananaCount = cuenta('manana');
+  const largoCount = cuenta('largo');
+  const tardeCount = cuenta('tarde');
   const tardeDesde = inicioTardeComun(
-    lista.filter(isTardeShift).map((w) => w.sucursal),
+    workerDetails.filter((_, i) => grupos[i] !== 'manana').map((w) => w.sucursal),
     getInicioTarde
   );
+  const grupoTitulo: Record<GrupoTurno, string> = {
+    manana: 'Mañana',
+    largo: `Largos${tardeDesde !== null ? ` (entran antes de ${horaLabel(tardeDesde)} y cierran)` : ''}`,
+    tarde: `Tarde${tardeDesde !== null ? ` (desde ${horaLabel(tardeDesde)})` : ''}`,
+  };
   // Recuadros de N° de caja solo en la hoja de Cajas; en Sala o Bodega no van
   const showCajas = workerDetails.length > 0 && workerDetails.every((w) => w.area === 'Cajas');
   // Columna de sucursal solo si la hoja mezcla varias sucursales
@@ -402,9 +500,6 @@ export function DaySheet({ workerDetails: lista }: { workerDetails: WorkerShiftD
   // (N° de fondo), Orden, Nombre, (Sucursal), (Cajas), 3 × (hora + casilla), HE
   const dayColumnCount =
     2 + (multiSucursal ? 1 : 0) + (showCajas ? 2 : 0) + TIME_GROUPS.length * 2 + 1;
-  // Totales de mañana y tarde (la lista viene ordenada por hora de entrada)
-  const mananaCount = workerDetails.filter((w) => !isTardeShift(w)).length;
-  const tardeCount = workerDetails.length - mananaCount;
   return (
     <>
       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11px' }}>
@@ -461,13 +556,13 @@ export function DaySheet({ workerDetails: lista }: { workerDetails: WorkerShiftD
         </thead>
         <tbody>
           {workerDetails.map((wd, i) => {
-            const isTarde = isTardeShift(wd);
-            const isFirstTarde = isTarde && tardeCount > 0 && i === mananaCount;
-            const isLastManana = !isTarde && i === mananaCount - 1;
-            const isLast = i === workerDetails.length - 1;
+            const grupo = grupos[i];
+            // Título al empezar los largos o la tarde; total al terminar cada grupo
+            const startsGroup = grupo !== 'manana' && (i === 0 || grupos[i - 1] !== grupo);
+            const endsGroup = i === workerDetails.length - 1 || grupos[i + 1] !== grupo;
             // Línea más marcada cuando cambia la hora de entrada (agrupa los de la misma hora)
             const newHour =
-              i > 0 && !isFirstTarde && startMins(workerDetails[i - 1]) !== startMins(wd);
+              i > 0 && !startsGroup && startMins(workerDetails[i - 1]) !== startMins(wd);
             const times: Record<string, string> = {
               entrada: wd.start,
               colacion: wd.colacion > 0 ? `${wd.colacion} min` : wd.extra ? '—' : '0',
@@ -475,23 +570,20 @@ export function DaySheet({ workerDetails: lista }: { workerDetails: WorkerShiftD
             };
             return (
               <React.Fragment key={`day-row-${i}`}>
-                {isFirstTarde && (
+                {startsGroup && (
                   <tr>
                     <td
                       colSpan={dayColumnCount}
                       style={{
                         padding: '6px 10px',
-                        background: '#fff7ed',
-                        borderBottom: '1px solid #fed7aa',
-                        borderTop: '2px solid #fb923c',
+                        ...GRUPO_HEADER_STYLE[grupo],
                         fontWeight: '700',
                         fontSize: '10px',
-                        color: '#c2410c',
                         textTransform: 'uppercase',
                         letterSpacing: '0.05em',
                       }}
                     >
-                      — Tarde{tardeDesde !== null ? ` (desde ${horaLabel(tardeDesde)})` : ''} —
+                      — {grupoTitulo[grupo]} —
                     </td>
                   </tr>
                 )}
@@ -551,17 +643,10 @@ export function DaySheet({ workerDetails: lista }: { workerDetails: WorkerShiftD
                   ))}
                   <td style={{ ...TD, borderLeft: GROUP_BORDER }} />
                 </tr>
-                {isLastManana && (
+                {endsGroup && (
                   <tr>
                     <td colSpan={dayColumnCount} style={TOTAL_ROW_STYLE}>
-                      Total mañana: {mananaCount}
-                    </td>
-                  </tr>
-                )}
-                {isTarde && isLast && (
-                  <tr>
-                    <td colSpan={dayColumnCount} style={TOTAL_ROW_STYLE}>
-                      Total tarde: {tardeCount}
+                      {GRUPO_TOTAL[grupo]}: {cuenta(grupo)}
                     </td>
                   </tr>
                 )}
@@ -579,8 +664,8 @@ export function DaySheet({ workerDetails: lista }: { workerDetails: WorkerShiftD
           paddingTop: '6px',
         }}
       >
-        Total del día: <strong>{workerDetails.length}</strong> (mañana {mananaCount} · tarde{' '}
-        {tardeCount})
+        Total del día: <strong>{workerDetails.length}</strong> (mañana {mananaCount}
+        {largoCount > 0 && ` · largos ${largoCount}`} · tarde {tardeCount})
         <span style={{ marginLeft: '16px' }}>
           {showCajas && 'N° de fondo: anotar el fondo que se le entrega. '}
           Orden: anotar en qué orden llegaron. Marcar ✓ al llegar, al salir a colación y al irse.
@@ -765,6 +850,7 @@ export default function MallaSummary({
     }));
   };
   const { getAllNonWorkingTypes, getInicioTarde } = useAppContext();
+  const clasificar = useClasificar();
   // Desde qué hora es tarde en las sucursales que se ven (null = distintas horas)
   const tardeDesde = inicioTardeComun(
     Array.from(new Set(workers.map((w) => w.sucursal))),
@@ -955,19 +1041,17 @@ export default function MallaSummary({
   const perDayMTD = useMemo((): {
     day: number;
     manana: number;
+    largo: number;
     tarde: number;
     descanso: number;
     cierran: number;
     horaCierre: string | null;
     colaciones: number[];
   }[] => {
-    const toMins = (t: string) => {
-      const [h, m] = (t || '00:00').split(':').map(Number);
-      return h * 60 + (m || 0);
-    };
     const result: {
       day: number;
       manana: number;
+      largo: number;
       tarde: number;
       descanso: number;
       cierran: number;
@@ -975,11 +1059,10 @@ export default function MallaSummary({
       colaciones: number[];
     }[] = [];
     for (let d = 0; d < daysInMonth; d++) {
-      let manana = 0;
-      let tarde = 0;
       let descanso = 0;
       const colacionSet = new Set<number>();
       const salidas: number[] = [];
+      const entradas: { start: string; end: string; sucursal: string }[] = [];
       workers.forEach((w) => {
         const sched = scheduleData[w.id] || [];
         const workerSpecialDays = specialDaysData[w.id] || {};
@@ -993,24 +1076,22 @@ export default function MallaSummary({
         if (!shiftCode) return;
         const shift = shifts[shiftCode];
         if (!shift) return;
-        if (toMins(shift.start) < getInicioTarde(w.sucursal, INICIO_TARDE_RESUMEN) * 60) manana++;
-        else tarde++;
-        const salida = salidaMins(shift.start, shift.end);
-        if (salida !== null) salidas.push(salida);
+        entradas.push({ start: shift.start, end: shift.end, sucursal: w.sucursal });
         if ((shift.colacion || 0) > 0) colacionSet.add(shift.colacion);
       });
       // Los extras del día también suman en mañana/tarde y en cuántas cierran
-      extrasDelDia(d + 1).forEach((e) => {
-        if (toMins(e.start) < getInicioTarde(e.sucursal, INICIO_TARDE_RESUMEN) * 60) manana++;
-        else tarde++;
+      extrasDelDia(d + 1).forEach((e) => entradas.push(e));
+      entradas.forEach((e) => {
         const salida = salidaMins(e.start, e.end);
         if (salida !== null) salidas.push(salida);
       });
+      const ultima = salidas.length > 0 ? Math.max(...salidas) : null;
+      const cuenta = { manana: 0, largo: 0, tarde: 0 };
+      entradas.forEach((e) => cuenta[clasificar(e.sucursal, e.start, e.end, ultima)]++);
       const cierre = contarCierre(salidas);
       result.push({
         day: d + 1,
-        manana,
-        tarde,
+        ...cuenta,
         descanso,
         cierran: cierre.cierran,
         horaCierre: cierre.hora,
@@ -1019,16 +1100,9 @@ export default function MallaSummary({
     }
     return result;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    workers,
-    scheduleData,
-    specialDaysData,
-    shifts,
-    daysInMonth,
-    extras,
-    filtroKey,
-    getInicioTarde,
-  ]);
+  }, [workers, scheduleData, specialDaysData, shifts, daysInMonth, extras, filtroKey, clasificar]);
+
+  const hayLargos = perDayMTD.some((d) => d.largo > 0);
 
   const workerDetails = useMemo((): WorkerShiftDetail[] => {
     if (selectedDay < 0) return [];
@@ -1126,7 +1200,15 @@ export default function MallaSummary({
   const weeklySummary = useMemo(() => {
     const wk = weekOptions[selectedWeekIdx];
     if (!wk) return [];
-    return buildWeeklySummary(workers, resolveDay, shifts, wk.startDay, wk.endDay, extrasDelDia);
+    return buildWeeklySummary(
+      workers,
+      resolveDay,
+      shifts,
+      wk.startDay,
+      wk.endDay,
+      clasificar,
+      extrasDelDia
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     workers,
@@ -1139,6 +1221,7 @@ export default function MallaSummary({
     selectedWeekIdx,
     extras,
     filtroKey,
+    clasificar,
   ]);
 
   // Se imprime solo la hoja (del día o de la semana), armada aparte: así no salen hojas de
@@ -1182,9 +1265,19 @@ export default function MallaSummary({
   const getBlockDayTotal = (day: number, hours: string[]): number =>
     hours.reduce((sum, h) => sum + getCount(day, h), 0);
 
-  // Grand total per day (mañana + tarde)
+  // Largos (entran antes de la tarde y cierran), por la hora en que entran
+  const getLargo = (day: number, hour: string): number => {
+    const dayData = weeklySummary.find((d) => d.day === day);
+    return dayData ? (dayData.largoMap[hour] ?? 0) : 0;
+  };
+  const getLargoDayTotal = (day: number): number =>
+    HOUR_SLOTS.reduce((sum, h) => sum + getLargo(day, h), 0);
+
+  // Grand total per day (mañana + largos + tarde)
   const getDayGrandTotal = (day: number): number =>
-    getBlockDayTotal(day, MANANA_HOURS) + getBlockDayTotal(day, TARDE_HOURS);
+    getBlockDayTotal(day, MANANA_HOURS) +
+    getLargoDayTotal(day) +
+    getBlockDayTotal(day, TARDE_HOURS);
 
   // Cuántas cierran cada día y a qué hora es el cierre
   const getCierre = (day: number): { cierran: number; hora: string | null } => {
@@ -1203,6 +1296,7 @@ export default function MallaSummary({
   // Filter hours that have at least one entry across the week
   const activeMananaHours = MANANA_HOURS.filter((h) => getHourTotal(h) > 0);
   const activeTardeHours = TARDE_HOURS.filter((h) => getHourTotal(h) > 0);
+  const activeLargoHours = HOUR_SLOTS.filter((h) => weekDays.some((day) => getLargo(day, h) > 0));
 
   return (
     <>
@@ -1496,6 +1590,79 @@ export default function MallaSummary({
                     ))}
                   </tr>
 
+                  {activeLargoHours.length > 0 && (
+                    <>
+                      {/* ── LARGOS: entran antes de la tarde y se quedan hasta el cierre ── */}
+                      {activeLargoHours.map((hour, i) => (
+                        <tr
+                          key={`l-${hour}`}
+                          className="border-b border-green-100"
+                          style={{ background: i % 2 === 0 ? '#f0fdf4' : '#bbf7d033' }}
+                        >
+                          {i === 0 && (
+                            <td
+                              rowSpan={activeLargoHours.length}
+                              className="text-center font-bold text-green-700 border-r border-green-200 align-middle"
+                              style={{
+                                background: '#bbf7d0',
+                                writingMode: 'vertical-rl',
+                                transform: 'rotate(180deg)',
+                                padding: '8px 6px',
+                                fontSize: '12px',
+                                letterSpacing: '0.05em',
+                              }}
+                            >
+                              Largos
+                            </td>
+                          )}
+                          <td
+                            className="text-center px-3 py-2 font-bold text-green-800 border-r border-green-200"
+                            style={{ background: '#dcfce7' }}
+                          >
+                            {hour.replace(':00', '')}
+                          </td>
+                          {weekDays.map((day) => {
+                            const val = getLargo(day, hour);
+                            return (
+                              <td
+                                key={`lc-${day}-${hour}`}
+                                style={otherMonthCell(day)}
+                                className="text-center px-2 py-2 border-r border-green-100"
+                              >
+                                {val > 0 ? (
+                                  <span className="font-bold text-green-900 text-[13px]">
+                                    {val}
+                                  </span>
+                                ) : (
+                                  <span className="text-green-200 text-[11px]">—</span>
+                                )}
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      ))}
+                      {/* Largos subtotal row */}
+                      <tr className="border-b-2 border-green-300" style={{ background: '#bbf7d0' }}>
+                        <td
+                          colSpan={2}
+                          className="text-center px-3 py-2 font-bold text-green-800 text-[11px] uppercase tracking-wide border-r border-green-300"
+                        >
+                          Total Largos
+                        </td>
+                        {weekDays.map((day) => (
+                          <td
+                            key={`lst-${day}`}
+                            style={otherMonthCell(day)}
+                            className="text-center px-2 py-2 border-r border-green-200"
+                          >
+                            <span className="font-bold text-green-900 text-[13px]">
+                              {getLargoDayTotal(day)}
+                            </span>
+                          </td>
+                        ))}
+                      </tr>
+                    </>
+                  )}
                   {/* ── TARDE BLOCK ── */}
                   {activeTardeHours.map((hour, i) => (
                     <tr
@@ -1791,6 +1958,18 @@ export default function MallaSummary({
                             </div>
                           </div>
                         </div>
+                        {d.largo > 0 && (
+                          <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-green-50 border border-green-200">
+                            <span className="text-sm">⏳</span>
+                            <div>
+                              <div className="text-[10px] font-semibold text-green-600 uppercase tracking-wide">
+                                Largos
+                              </div>
+                              <div className="text-lg font-bold text-green-700">{d.largo}</div>
+                              <div className="text-[9px] text-green-600">hasta el cierre</div>
+                            </div>
+                          </div>
+                        )}
                         <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-orange-50 border border-orange-200">
                           <span className="text-sm">🌇</span>
                           <div>
@@ -1854,6 +2033,11 @@ export default function MallaSummary({
                         <th className="text-center px-2 py-2 text-[10px] font-semibold text-amber-600 uppercase tracking-wide">
                           🌅 Mañana
                         </th>
+                        {hayLargos && (
+                          <th className="text-center px-2 py-2 text-[10px] font-semibold text-green-600 uppercase tracking-wide">
+                            ⏳ Largos
+                          </th>
+                        )}
                         <th className="text-center px-2 py-2 text-[10px] font-semibold text-orange-600 uppercase tracking-wide">
                           🌇 Tarde
                         </th>
@@ -1870,7 +2054,10 @@ export default function MallaSummary({
                     </thead>
                     <tbody>
                       {perDayMTD.map(
-                        ({ day, manana, tarde, cierran, horaCierre, descanso, colaciones }, i) => (
+                        (
+                          { day, manana, largo, tarde, cierran, horaCierre, descanso, colaciones },
+                          i
+                        ) => (
                           <tr
                             key={`mtd-${day}`}
                             className={`border-b border-border/30 ${i % 2 === 0 ? '' : 'bg-muted/5'}`}
@@ -1887,6 +2074,17 @@ export default function MallaSummary({
                                 <span className="text-muted-foreground/30 text-[10px]">—</span>
                               )}
                             </td>
+                            {hayLargos && (
+                              <td className="px-2 py-1.5 text-center">
+                                {largo > 0 ? (
+                                  <span className="inline-flex items-center justify-center min-w-[1.75rem] h-6 px-1.5 rounded-md bg-green-100 text-green-700 font-bold text-[11px]">
+                                    {largo}
+                                  </span>
+                                ) : (
+                                  <span className="text-muted-foreground/30 text-[10px]">—</span>
+                                )}
+                              </td>
+                            )}
                             <td className="px-2 py-1.5 text-center">
                               {tarde > 0 ? (
                                 <span className="inline-flex items-center justify-center min-w-[1.75rem] h-6 px-1.5 rounded-md bg-orange-100 text-orange-700 font-bold text-[11px]">
