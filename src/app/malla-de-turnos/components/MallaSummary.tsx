@@ -14,6 +14,7 @@ import {
   type Worker,
   timeToMinutes,
   useAppContext,
+  INICIO_TARDE_RESUMEN,
 } from '@/context/AppContext';
 import { printElement } from '@/lib/printElement';
 import {
@@ -137,8 +138,26 @@ const HOUR_SLOTS = [
   '21:00',
   '22:00',
 ];
-const MANANA_HOURS = ['06:00', '07:00', '08:00', '09:00', '10:00'];
-const TARDE_HOURS = ['11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00'];
+/** Horas de entrada de mañana y de tarde en la tabla semanal, según desde qué hora es tarde */
+function bloquesHoras(inicioTarde: number): { manana: string[]; tarde: string[] } {
+  const hora = (h: string) => parseInt(h, 10);
+  return {
+    manana: HOUR_SLOTS.filter((h) => hora(h) < inicioTarde),
+    tarde: HOUR_SLOTS.filter((h) => hora(h) >= inicioTarde && hora(h) <= 17),
+  };
+}
+
+const horaLabel = (h: number) => `${String(h).padStart(2, '0')}:00`;
+
+/** Hora en que empieza la tarde para un grupo de sucursales: la de ellas si es una sola, si no null */
+function inicioTardeComun(
+  sucursales: string[],
+  getInicioTarde: (s: string, fallback: number) => number
+): number | null {
+  const horas = new Set(sucursales.map((s) => getInicioTarde(s, INICIO_TARDE_RESUMEN)));
+  if (horas.size === 0) return INICIO_TARDE_RESUMEN;
+  return horas.size === 1 ? [...horas][0] : null;
+}
 
 function buildDayOptions(daysInMonth: number, monthLabel: string) {
   const options: { label: string; value: number }[] = [{ label: 'Todo el mes', value: -1 }];
@@ -339,7 +358,6 @@ const startMins = (w: WorkerShiftDetail) => {
   const [h, m] = (w.start || '00:00').split(':').map(Number);
   return h * 60 + (m || 0);
 };
-const isTardeShift = (w: WorkerShiftDetail) => startMins(w) >= 11 * 60;
 const HOUR_GROUP_ROW_STYLE: React.CSSProperties = { borderTop: '2px solid #374151' };
 const EXTRA_ROW_STYLE: React.CSSProperties = { background: '#fff4d6' };
 const EXTRA_TAG_STYLE: React.CSSProperties = {
@@ -363,7 +381,20 @@ const TOTAL_ROW_STYLE: React.CSSProperties = {
   borderBottom: '1px solid #d1d5db',
 };
 
-export function DaySheet({ workerDetails }: { workerDetails: WorkerShiftDetail[] }) {
+export function DaySheet({ workerDetails: lista }: { workerDetails: WorkerShiftDetail[] }) {
+  // Desde qué hora es tarde: lo de cada sucursal (en Ajustes), o desde las 11:00
+  const { getInicioTarde } = useAppContext();
+  const isTardeShift = (w: WorkerShiftDetail) =>
+    startMins(w) >= getInicioTarde(w.sucursal, INICIO_TARDE_RESUMEN) * 60;
+  // Primero los de mañana y después los de tarde, cada grupo en el orden en que vienen
+  const workerDetails = [
+    ...lista.filter((w) => !isTardeShift(w)),
+    ...lista.filter((w) => isTardeShift(w)),
+  ];
+  const tardeDesde = inicioTardeComun(
+    lista.filter(isTardeShift).map((w) => w.sucursal),
+    getInicioTarde
+  );
   // Recuadros de N° de caja solo en la hoja de Cajas; en Sala o Bodega no van
   const showCajas = workerDetails.length > 0 && workerDetails.every((w) => w.area === 'Cajas');
   // Columna de sucursal solo si la hoja mezcla varias sucursales
@@ -460,7 +491,7 @@ export function DaySheet({ workerDetails }: { workerDetails: WorkerShiftDetail[]
                         letterSpacing: '0.05em',
                       }}
                     >
-                      — Tarde (desde 11:00) —
+                      — Tarde{tardeDesde !== null ? ` (desde ${horaLabel(tardeDesde)})` : ''} —
                     </td>
                   </tr>
                 )}
@@ -733,7 +764,15 @@ export default function MallaSummary({
       extra: true,
     }));
   };
-  const { getAllNonWorkingTypes } = useAppContext();
+  const { getAllNonWorkingTypes, getInicioTarde } = useAppContext();
+  // Desde qué hora es tarde en las sucursales que se ven (null = distintas horas)
+  const tardeDesde = inicioTardeComun(
+    Array.from(new Set(workers.map((w) => w.sucursal))),
+    getInicioTarde
+  );
+  const { manana: MANANA_HOURS, tarde: TARDE_HOURS } = bloquesHoras(
+    tardeDesde ?? INICIO_TARDE_RESUMEN
+  );
   const estadoLabel = useMemo(() => {
     const map = new Map(getAllNonWorkingTypes().map((t) => [t.code, t.label]));
     return (code: string) => map.get(code) ?? code;
@@ -954,8 +993,7 @@ export default function MallaSummary({
         if (!shiftCode) return;
         const shift = shifts[shiftCode];
         if (!shift) return;
-        const startMins = toMins(shift.start);
-        if (startMins <= 600) manana++;
+        if (toMins(shift.start) < getInicioTarde(w.sucursal, INICIO_TARDE_RESUMEN) * 60) manana++;
         else tarde++;
         const salida = salidaMins(shift.start, shift.end);
         if (salida !== null) salidas.push(salida);
@@ -963,7 +1001,7 @@ export default function MallaSummary({
       });
       // Los extras del día también suman en mañana/tarde y en cuántas cierran
       extrasDelDia(d + 1).forEach((e) => {
-        if (toMins(e.start) <= 600) manana++;
+        if (toMins(e.start) < getInicioTarde(e.sucursal, INICIO_TARDE_RESUMEN) * 60) manana++;
         else tarde++;
         const salida = salidaMins(e.start, e.end);
         if (salida !== null) salidas.push(salida);
@@ -981,7 +1019,16 @@ export default function MallaSummary({
     }
     return result;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [workers, scheduleData, specialDaysData, shifts, daysInMonth, extras, filtroKey]);
+  }, [
+    workers,
+    scheduleData,
+    specialDaysData,
+    shifts,
+    daysInMonth,
+    extras,
+    filtroKey,
+    getInicioTarde,
+  ]);
 
   const workerDetails = useMemo((): WorkerShiftDetail[] => {
     if (selectedDay < 0) return [];
@@ -1737,7 +1784,11 @@ export default function MallaSummary({
                               Mañana
                             </div>
                             <div className="text-lg font-bold text-amber-700">{d.manana}</div>
-                            <div className="text-[9px] text-amber-500">hasta 10:00</div>
+                            <div className="text-[9px] text-amber-500">
+                              {tardeDesde !== null
+                                ? `antes de ${horaLabel(tardeDesde)}`
+                                : 'según sucursal'}
+                            </div>
                           </div>
                         </div>
                         <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-orange-50 border border-orange-200">
@@ -1747,7 +1798,11 @@ export default function MallaSummary({
                               Tarde
                             </div>
                             <div className="text-lg font-bold text-orange-700">{d.tarde}</div>
-                            <div className="text-[9px] text-orange-500">desde 11:00</div>
+                            <div className="text-[9px] text-orange-500">
+                              {tardeDesde !== null
+                                ? `desde ${horaLabel(tardeDesde)}`
+                                : 'según sucursal'}
+                            </div>
                           </div>
                         </div>
                         <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-violet-50 border border-violet-200">
