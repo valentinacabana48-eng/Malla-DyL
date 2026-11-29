@@ -327,7 +327,7 @@ export default function MallaContent() {
   );
 
   const filteredWorkers = useMemo(() => {
-    return workers.filter((w) => {
+    const lista = workers.filter((w) => {
       if (w.estado !== 'Activo') return false;
       if (!seVeEnMes(sucursalesPublicadas, w)) return false;
       if (selectedAreas.length > 0 && !selectedAreas.includes(w.area)) return false;
@@ -360,8 +360,39 @@ export default function MallaContent() {
       }
       return true;
     });
+    // Personas nuevas (sin nada el mes anterior) con días vacíos este mes: al final y juntas.
+    // Cuando tienen todos los días del mes puestos vuelven a su lugar por nombre.
+    const monthKey = monthLabelToKey(selectedMes);
+    const [y, m] = monthKey.split('-').map(Number);
+    const prev = new Date(y, m - 2, 1);
+    const prevKey = `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, '0')}`;
+    // Mientras el mes anterior no esté cargado no se sabe quién es nueva: nadie se mueve
+    const prevSched = scheduleData[prevKey];
+    if (!prevSched) return lista;
+    const sched = scheduleData[monthKey] || {};
+    const special = specialDays[monthKey] || {};
+    const prevSpecial = specialDays[prevKey] || {};
+    const pendiente = (w: Worker) => {
+      const tuvoAlgo =
+        (prevSched[w.id] || []).some(Boolean) ||
+        Object.values(prevSpecial[w.id] || {}).some(Boolean);
+      if (tuvoAlgo) return false;
+      const dias = sched[w.id] || [];
+      const esp = special[w.id] || {};
+      for (let d = 0; d < daysInMonth; d++) if (!dias[d] && !esp[d]) return true;
+      return false;
+    };
+    const pendientes = new Set(lista.filter(pendiente).map((w) => w.id));
+    if (pendientes.size === 0) return lista;
+    return [...lista].sort(
+      (a, b) =>
+        Number(pendientes.has(a.id)) - Number(pendientes.has(b.id)) ||
+        a.name.localeCompare(b.name, 'es')
+    );
   }, [
     workers,
+    specialDays,
+    daysInMonth,
     selectedAreas,
     selectedSucursales,
     selectedCargos,
