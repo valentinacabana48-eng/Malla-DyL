@@ -30,6 +30,7 @@ import {
 import { checkMalla } from '@/lib/mallaCheck';
 import MultiSelect from '@/components/ui/MultiSelect';
 import { useCargoOptions } from '@/hooks/useCargoOptions';
+import { seVeEnMes, useMesSinPublicar } from '@/hooks/useMesSinPublicar';
 
 /** Hoy en Chile, "YYYY-MM-DD" */
 function hoyChile(): string {
@@ -151,9 +152,16 @@ export function usePublishState(monthLabel: string, sucursal: string | null) {
     refresh();
   }, [refresh]);
 
-  const sucursalWorkers = useMemo(
+  // Solo las que esta cuenta ve en ese mes: las de cargos sin «Borrador» no se publican
+  // desde aquí (la base de datos tampoco las toca), así que no se cuentan
+  const sinPublicar = useMesSinPublicar(monthKey);
+  const todasSucursal = useMemo(
     () => workers.filter((w) => w.sucursal === sucursal && w.estado === 'Activo'),
     [workers, sucursal]
+  );
+  const sucursalWorkers = useMemo(
+    () => todasSucursal.filter((w) => seVeEnMes(sinPublicar, w)),
+    [todasSucursal, sinPublicar]
   );
 
   const current = useMemo(() => {
@@ -189,7 +197,7 @@ export function usePublishState(monthLabel: string, sucursal: string | null) {
       const days = changedDays(ocultar(current[w.id], o), snap);
       if (days.length > 0) list.push({ workerId: w.id, name: w.name, kind: 'cambio', days });
     });
-    const activeIds = new Set(sucursalWorkers.map((w) => w.id));
+    const activeIds = new Set(todasSucursal.map((w) => w.id));
     Object.keys(snapshots).forEach((id) => {
       if (!activeIds.has(id)) {
         const name = workers.find((w) => w.id === id)?.name ?? 'Trabajadora';
@@ -197,7 +205,17 @@ export function usePublishState(monthLabel: string, sucursal: string | null) {
       }
     });
     return list.sort((a, b) => a.name.localeCompare(b.name, 'es'));
-  }, [loaded, publishedAt, sucursalWorkers, snapshots, ocultos, current, workers, monthLabel]);
+  }, [
+    loaded,
+    publishedAt,
+    sucursalWorkers,
+    todasSucursal,
+    snapshots,
+    ocultos,
+    current,
+    workers,
+    monthLabel,
+  ]);
 
   return {
     monthKey,
@@ -251,6 +269,8 @@ export function PublishModal({
   areas = [],
   sucursales,
   onSucursalChange,
+  publicadasAhora,
+  onPublished,
 }: {
   state: PublishState;
   monthLabel: string;
@@ -260,6 +280,9 @@ export function PublishModal({
   /** Varias sucursales elegidas en la malla: se cambia entre ellas para publicar cada una */
   sucursales?: string[];
   onSucursalChange?: (s: string) => void;
+  /** Sucursales ya publicadas desde que se abrió la ventana (llevan ✓) */
+  publicadasAhora?: Set<string>;
+  onPublished?: (s: string) => void;
 }) {
   const { getAllNonWorkingTypes } = useAppContext();
   const { sucursal, monthKey, publishedAt, pending, snapshots, current, sucursalWorkers } = state;
@@ -446,6 +469,7 @@ export function PublishModal({
       programada: programada ? visibleDesde : null,
     });
     toast.success(`Malla de ${sucursal} publicada`);
+    if (sucursal) onPublished?.(sucursal);
     await state.refresh();
   };
 
@@ -495,10 +519,23 @@ export function PublishModal({
                         : 'bg-card text-foreground border-border hover:bg-muted'
                     }`}
                   >
+                    {publicadasAhora?.has(s) && (
+                      <CheckCircle2
+                        size={13}
+                        aria-label="Publicada"
+                        className={`inline -mt-0.5 mr-1 ${s === sucursal ? 'text-white' : 'text-green-600'}`}
+                      />
+                    )}
                     {s}
                   </button>
                 ))}
               </div>
+            )}
+            {sucursales && sucursales.length > 1 && (
+              <p className="text-xs text-muted-foreground mt-1.5">
+                Publicadas ahora: {sucursales.filter((s) => publicadasAhora?.has(s)).length} de{' '}
+                {sucursales.length}
+              </p>
             )}
           </div>
           <button

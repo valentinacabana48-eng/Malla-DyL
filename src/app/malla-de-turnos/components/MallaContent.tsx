@@ -1,6 +1,6 @@
 'use client';
 import { useRequestMarks } from '@/hooks/useRequestMarks';
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { toast } from 'sonner';
 import {
   CalendarDays,
@@ -36,6 +36,7 @@ import { CoberturaHorasDia } from './CoberturaHoras';
 import LockToggle from '@/components/LockToggle';
 import { useSharedLock } from '@/hooks/useSharedLock';
 import { seVeEnMes, useMesSinPublicar } from '@/hooks/useMesSinPublicar';
+import { extrasDelDia, useExtrasMes } from '@/hooks/useExtrasMes';
 import BulkShiftModal from './BulkShiftModal';
 import MallaExcelPanel from './MallaExcelPanel';
 import MallaDownloadModal from './MallaDownloadModal';
@@ -148,6 +149,11 @@ export default function MallaContent() {
     [selectedSucursales, allowedSucursales]
   );
   const [publishElegida, setPublishElegida] = useState<string | null>(null);
+  // Las que se publican mientras la ventana está abierta llevan ✓ (se borra al abrirla)
+  const [publicadasAhora, setPublicadasAhora] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    if (showPublishModal) setPublicadasAhora(new Set());
+  }, [showPublishModal]);
   const publishSucursal =
     selectedSucursales.length === 1
       ? selectedSucursales[0]
@@ -312,6 +318,12 @@ export default function MallaContent() {
       cargos: selectedCargos,
     }),
     [selectedSucursales, selectedAreas, selectedCargos, workers]
+  );
+  // Los extras del mes: salen en la impresión, en «Por día» del celular y en las horas
+  const extrasMes = useExtrasMes(selectedMes, extrasFiltro);
+  const extrasDeDia = useCallback(
+    (dayIndex: number) => extrasDelDia(extrasMes, selectedMes, dayIndex + 1, extrasFiltro),
+    [extrasMes, selectedMes, extrasFiltro]
   );
 
   const filteredWorkers = useMemo(() => {
@@ -725,6 +737,7 @@ export default function MallaContent() {
           {/* Celular: vista simple; la grilla completa se elige arriba */}
           <div className={showFullGridMobile ? 'hidden' : 'lg:hidden mt-4'}>
             <MallaMobile
+              extrasDeDia={extrasDeDia}
               workers={filteredWorkers}
               scheduleData={currentMonthSchedule}
               specialDaysData={currentMonthSpecialDays}
@@ -765,6 +778,7 @@ export default function MallaContent() {
 
             <div className="mt-6">
               <CoberturaHorasDia
+                extrasDeDia={extrasDeDia}
                 workers={filteredWorkers}
                 scheduleData={currentMonthSchedule}
                 specialDaysData={currentMonthSpecialDays}
@@ -791,6 +805,7 @@ export default function MallaContent() {
                 prevMonth={neighborMonths.prev}
                 nextMonth={neighborMonths.next}
                 extrasFiltro={extrasFiltro}
+                extras={extrasMes}
               />
             </div>
           </div>
@@ -828,6 +843,8 @@ export default function MallaContent() {
           areas={selectedAreas}
           sucursales={publishOpciones.length > 1 ? publishOpciones : undefined}
           onSucursalChange={setPublishElegida}
+          publicadasAhora={publicadasAhora}
+          onPublished={(s) => setPublicadasAhora((prev) => new Set(prev).add(s))}
           onClose={() => setShowPublishModal(false)}
         />
       )}

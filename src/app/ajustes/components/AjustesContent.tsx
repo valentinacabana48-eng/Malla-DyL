@@ -2478,85 +2478,114 @@ function UsersPanel() {
                             </button>
                           ))}
                         </div>
-                        {perms.has('solicitudes') && (
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span
-                              className="text-xs text-muted-foreground mr-1 w-[60px]"
-                              title="De qué cargos ve y responde solicitudes"
-                            >
-                              Solicitudes:
-                            </span>
-                            <button
-                              type="button"
-                              disabled={busy}
-                              onClick={() => saveUser(r.user_id, { solicitudes_cargos: null })}
-                              className={chip(!r.solicitudes_cargos)}
-                            >
-                              Todos
-                            </button>
-                            {allCargos
-                              .filter(
-                                (c) =>
-                                  !r.cargos ||
-                                  r.cargos.includes(c) ||
-                                  !!r.solicitudes_cargos?.includes(c)
-                              )
-                              .map((c) => (
-                                <button
-                                  key={c}
-                                  type="button"
-                                  disabled={busy}
-                                  onClick={() =>
-                                    saveUser(r.user_id, {
-                                      solicitudes_cargos: toggleIn(r.solicitudes_cargos, c),
-                                    })
-                                  }
-                                  className={chip(!!r.solicitudes_cargos?.includes(c))}
-                                >
-                                  {c}
-                                </button>
-                              ))}
-                          </div>
-                        )}
-                        {(perms.has('malla_publicar') || perms.has('malla_borrador')) && (
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span
-                              className="text-xs text-muted-foreground mr-1 w-[60px]"
-                              title="De qué cargos ve la malla del mes que viene antes de publicarla como definitiva"
-                            >
-                              Borrador:
-                            </span>
-                            <button
-                              type="button"
-                              disabled={busy}
-                              onClick={() => saveUser(r.user_id, { borrador_cargos: null })}
-                              className={chip(!r.borrador_cargos)}
-                            >
-                              Todos
-                            </button>
-                            {allCargos
-                              .filter(
-                                (c) =>
-                                  !r.cargos ||
-                                  r.cargos.includes(c) ||
-                                  !!r.borrador_cargos?.includes(c)
-                              )
-                              .map((c) => (
-                                <button
-                                  key={c}
-                                  type="button"
-                                  disabled={busy}
-                                  onClick={() =>
-                                    saveUser(r.user_id, {
-                                      borrador_cargos: toggleIn(r.borrador_cargos, c),
-                                    })
-                                  }
-                                  className={chip(!!r.borrador_cargos?.includes(c))}
-                                >
-                                  {c}
-                                </button>
-                              ))}
-                          </div>
+                        {(perms.has('solicitudes') ||
+                          perms.has('malla_publicar') ||
+                          perms.has('malla_borrador')) && (
+                          <details className="group rounded-lg border border-border/70 bg-muted/20">
+                            <summary className="flex items-center gap-2 px-3 py-2 cursor-pointer list-none text-xs">
+                              <ChevronDown
+                                size={14}
+                                className="shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
+                              />
+                              <span className="font-semibold text-foreground">Por cargo</span>
+                              <span className="text-muted-foreground truncate">
+                                {[
+                                  perms.has('solicitudes')
+                                    ? `Solicitudes: ${r.solicitudes_cargos?.join(', ') || 'todos'}`
+                                    : '',
+                                  perms.has('malla_publicar') || perms.has('malla_borrador')
+                                    ? `Borrador: ${r.borrador_cargos?.join(', ') || 'todos'}`
+                                    : '',
+                                ]
+                                  .filter(Boolean)
+                                  .join(' · ')}
+                              </span>
+                            </summary>
+                            <div className="flex flex-col gap-2.5 px-3 pb-3 pt-1">
+                              {perms.has('solicitudes') && (
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <span
+                                    className="text-xs text-muted-foreground mr-1 w-[60px]"
+                                    title="De qué cargos ve y responde solicitudes"
+                                  >
+                                    Solicitudes:
+                                  </span>
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() =>
+                                      saveUser(r.user_id, { solicitudes_cargos: null })
+                                    }
+                                    className={chip(!r.solicitudes_cargos)}
+                                  >
+                                    Todos
+                                  </button>
+                                  {allCargos
+                                    .filter(
+                                      (c) =>
+                                        !r.cargos ||
+                                        r.cargos.includes(c) ||
+                                        !!r.solicitudes_cargos?.includes(c)
+                                    )
+                                    .map((c) => (
+                                      <button
+                                        key={c}
+                                        type="button"
+                                        disabled={busy}
+                                        onClick={() =>
+                                          saveUser(r.user_id, {
+                                            solicitudes_cargos: toggleIn(r.solicitudes_cargos, c),
+                                          })
+                                        }
+                                        className={chip(!!r.solicitudes_cargos?.includes(c))}
+                                      >
+                                        {c}
+                                      </button>
+                                    ))}
+                                </div>
+                              )}
+                              {(perms.has('malla_publicar') || perms.has('malla_borrador')) && (
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <span
+                                    className="text-xs text-muted-foreground mr-1 w-[60px]"
+                                    title="De qué cargos ve la malla del mes que viene antes de publicarla como definitiva"
+                                  >
+                                    Borrador:
+                                  </span>
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => saveUser(r.user_id, { borrador_cargos: null })}
+                                    className={chip(!r.borrador_cargos)}
+                                  >
+                                    Todos
+                                  </button>
+                                  {allCargos
+                                    .filter(
+                                      (c) =>
+                                        !r.cargos ||
+                                        r.cargos.includes(c) ||
+                                        !!r.borrador_cargos?.includes(c)
+                                    )
+                                    .map((c) => (
+                                      <button
+                                        key={c}
+                                        type="button"
+                                        disabled={busy}
+                                        onClick={() =>
+                                          saveUser(r.user_id, {
+                                            borrador_cargos: toggleIn(r.borrador_cargos, c),
+                                          })
+                                        }
+                                        className={chip(!!r.borrador_cargos?.includes(c))}
+                                      >
+                                        {c}
+                                      </button>
+                                    ))}
+                                </div>
+                              )}
+                            </div>
+                          </details>
                         )}
                       </>
 

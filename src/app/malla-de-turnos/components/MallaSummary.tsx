@@ -16,7 +16,13 @@ import {
   useAppContext,
 } from '@/context/AppContext';
 import { printElement } from '@/lib/printElement';
-import { getSupabase } from '@/lib/supabase/client';
+import {
+  extrasDelDia as extrasFiltrados,
+  hhmmExtra,
+  isoDate,
+  type ExtraRow,
+  type ExtrasFiltro,
+} from '@/hooks/useExtrasMes';
 
 interface Props {
   workers: Worker[];
@@ -31,27 +37,12 @@ interface Props {
   prevMonth?: NeighborMonth;
   nextMonth?: NeighborMonth;
   /** Filtros de la Malla para sumar los extras del día a la impresión (cargo = el del extra) */
-  extrasFiltro?: { sucursales: string[]; areas: string[]; cargos: string[] };
+  extrasFiltro?: ExtrasFiltro;
+  /** Extras del mes (y unos días antes y después), leídos en la Malla */
+  extras?: ExtraRow[];
 }
 
-interface ExtraRow {
-  fecha: string;
-  sucursal: string;
-  worker_id: string | null;
-  nombre: string;
-  area?: string;
-  cargo: string;
-  inicio: string;
-  fin: string;
-  colacion?: number;
-}
-
-const isoDate = (d: Date) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-const hhmmExtra = (t: string) => {
-  const [h = '', m = ''] = (t || '').split(':');
-  return h ? `${h.padStart(2, '0')}:${(m || '00').padStart(2, '0').slice(0, 2)}` : '';
-};
+const SIN_EXTRAS: ExtraRow[] = [];
 
 interface NeighborMonth {
   scheduleData: Record<string, ShiftCode[]>;
@@ -713,37 +704,11 @@ export default function MallaSummary({
   prevMonth,
   nextMonth,
   extrasFiltro,
+  extras = SIN_EXTRAS,
 }: Props) {
   const [selectedDay, setSelectedDay] = useState<number>(-1);
 
-  // Extras del mes (y unos días antes y después, por las semanas que cruzan de mes)
-  const [extras, setExtras] = useState<ExtraRow[]>([]);
   const filtroKey = JSON.stringify(extrasFiltro ?? null);
-  useEffect(() => {
-    if (!extrasFiltro || extrasFiltro.sucursales.length === 0) {
-      setExtras([]);
-      return;
-    }
-    const [year, monthIdx] = monthYear(monthLabel);
-    const desde = isoDate(new Date(year, monthIdx, -6));
-    const hasta = isoDate(new Date(year, monthIdx + 1, 7));
-    let cancel = false;
-    getSupabase()
-      .from('extras')
-      .select('fecha,sucursal,worker_id,nombre,area,cargo,inicio,fin,colacion')
-      .gte('fecha', desde)
-      .lte('fecha', hasta)
-      .in('sucursal', extrasFiltro.sucursales)
-      .then(({ data, error }) => {
-        if (cancel) return;
-        // Sin permiso de Extras o sin la tabla: la hoja sale igual, sin extras
-        setExtras(error ? [] : ((data as ExtraRow[]) ?? []));
-      });
-    return () => {
-      cancel = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [monthLabel, filtroKey]);
 
   // Extras de un día (día del mes; puede ser < 1 o > días del mes)
   const extrasDeFecha = (day: number): ExtraRow[] => {
@@ -756,24 +721,17 @@ export default function MallaSummary({
   // Cuenta el cargo con que viene en el extra, no el de su ficha.
   const extrasDelDia = (day: number): WorkerShiftDetail[] => {
     if (!extrasFiltro) return [];
-    const { areas, cargos } = extrasFiltro;
-    return extrasDeFecha(day)
-      .filter(
-        (e) =>
-          (areas.length === 0 || !e.area || areas.includes(e.area)) &&
-          (cargos.length === 0 || !e.cargo || cargos.includes(e.cargo))
-      )
-      .map((e) => ({
-        name: e.nombre,
-        sucursal: e.sucursal,
-        area: e.area || (areas.length === 1 ? areas[0] : ''),
-        shiftLabel: '',
-        start: hhmmExtra(e.inicio),
-        end: hhmmExtra(e.fin),
-        colacion: e.colacion ?? 0,
-        extra: true,
-      }))
-      .filter((e) => e.start && e.end);
+    const { areas } = extrasFiltro;
+    return extrasFiltrados(extras, monthLabel, day, extrasFiltro).map((e) => ({
+      name: e.nombre,
+      sucursal: e.sucursal,
+      area: e.area || (areas.length === 1 ? areas[0] : ''),
+      shiftLabel: '',
+      start: hhmmExtra(e.inicio),
+      end: hhmmExtra(e.fin),
+      colacion: e.colacion ?? 0,
+      extra: true,
+    }));
   };
   const { getAllNonWorkingTypes } = useAppContext();
   const estadoLabel = useMemo(() => {

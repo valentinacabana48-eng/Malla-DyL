@@ -8,6 +8,7 @@ import {
   type Worker,
   timeToMinutes,
 } from '@/context/AppContext';
+import { hhmmExtra, type ExtraRow } from '@/hooks/useExtrasMes';
 
 // Cuántas personas quedan trabajando a cada hora de un día, según los turnos de la malla.
 // Cada fila es la hora en punto; debajo se ve quién entra o sale dentro de esa hora.
@@ -22,6 +23,8 @@ interface Props {
   collapsible?: boolean;
   /** Va arriba, al lado del título (p. ej. el selector de día) */
   headerExtra?: React.ReactNode;
+  /** Extras anotados ese día (dayIndex desde 0): también cuentan en cada hora */
+  extrasDeDia?: (dayIndex: number) => ExtraRow[];
 }
 
 interface Turno {
@@ -47,11 +50,18 @@ export default function CoberturaHoras({
   dayIndex,
   collapsible = false,
   headerExtra,
+  extrasDeDia,
 }: Props) {
+  const extrasHoy = useMemo(() => extrasDeDia?.(dayIndex) ?? [], [extrasDeDia, dayIndex]);
   // Cargo a contar: parte en Cajera si hay cajeras en la lista
   const cargos = useMemo(
-    () => [...new Set(workers.map((w) => w.cargo).filter(Boolean))].sort(),
-    [workers]
+    () =>
+      [
+        ...new Set(
+          [...workers.map((w) => w.cargo), ...extrasHoy.map((e) => e.cargo)].filter(Boolean)
+        ),
+      ].sort(),
+    [workers, extrasHoy]
   );
   const [cargo, setCargo] = useState<string>('');
   useEffect(() => {
@@ -97,8 +107,17 @@ export default function CoberturaHoras({
       if (end <= start) end += 1440; // turno que pasa la medianoche
       list.push({ name: w.name, start, end });
     });
+    // Quien viene de extra ese día también cuenta
+    extrasHoy.forEach((e) => {
+      if (cargo && e.cargo !== cargo) return;
+      const start = timeToMinutes(hhmmExtra(e.inicio));
+      let end = timeToMinutes(hhmmExtra(e.fin));
+      if (!Number.isFinite(start) || !Number.isFinite(end)) return;
+      if (end <= start) end += 1440;
+      list.push({ name: `${e.nombre} (extra)`, start, end });
+    });
     return list;
-  }, [workers, scheduleData, specialDaysData, shifts, dayIndex, cargo]);
+  }, [workers, scheduleData, specialDaysData, shifts, dayIndex, cargo, extrasHoy]);
 
   const rows = useMemo(() => {
     if (turnos.length === 0) return [];
@@ -248,6 +267,7 @@ export default function CoberturaHoras({
             <p className="px-4 py-2 border-t border-border text-[11px] text-muted-foreground">
               El número es cuántas hay trabajando a esa hora en punto. Toca una hora para ver quién
               entra o sale. No descuenta la colación.
+              {extrasHoy.length > 0 && ' Incluye los extras del día.'}
               {` Total del día: ${turnos.length}.`}
             </p>
           </>

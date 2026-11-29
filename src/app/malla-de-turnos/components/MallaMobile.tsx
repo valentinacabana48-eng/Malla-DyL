@@ -18,6 +18,7 @@ import {
 } from '@/context/AppContext';
 import { useReadonly } from '@/hooks/useReadonly';
 import CoberturaHoras from './CoberturaHoras';
+import { hhmmExtra, type ExtraRow } from '@/hooks/useExtrasMes';
 import ColacionHoraPicker from '@/components/ColacionHoraPicker';
 
 /** Línea bajo el nombre: solicitud aprobada (azul) o sin responder (ámbar) */
@@ -67,6 +68,8 @@ interface MallaMobileProps {
   onSpecialDayChange: (workerId: string, dayIndex: number, typeCode: string | null) => void;
   /** Casillas que cambiaron por una solicitud aprobada */
   requestMarks?: Record<string, RequestMark>;
+  /** Extras anotados ese día (dayIndex desde 0) */
+  extrasDeDia?: (dayIndex: number) => ExtraRow[];
 }
 
 type Cell =
@@ -90,6 +93,7 @@ export default function MallaMobile({
   onCellChange,
   onSpecialDayChange,
   requestMarks = {},
+  extrasDeDia,
 }: MallaMobileProps) {
   const { getAllNonWorkingTypes, getColacionHora } = useAppContext();
   const nonWorkingTypes = getAllNonWorkingTypes();
@@ -161,14 +165,29 @@ export default function MallaMobile({
 
   // Día: una sola lista de las que trabajan (por hora de entrada) y al final
   // las que no trabajan (libres / permisos / sin turno)
+  // Extras del día, por hora de entrada (como en la malla impresa)
+  const extrasHoy = useMemo(
+    () =>
+      (extrasDeDia?.(dayIndex) ?? [])
+        .map((e) => ({ ...e, inicio: hhmmExtra(e.inicio), fin: hhmmExtra(e.fin) }))
+        .sort(
+          (a, b) =>
+            timeToMinutes(a.inicio) - timeToMinutes(b.inicio) ||
+            a.nombre.localeCompare(b.nombre, 'es')
+        ),
+    [extrasDeDia, dayIndex]
+  );
+
   const dayGroups = useMemo(() => {
     const working: { worker: Worker; shift: Shift | undefined }[] = [];
     const off: { worker: Worker; cell: Cell }[] = [];
+    // Quien vino de extra ese día sale en «Extras», no en «No trabajan»
+    const conExtra = new Set(extrasHoy.map((e) => e.worker_id).filter(Boolean));
     workers.forEach((w) => {
       const cell = getCell(w.id, dayIndex);
       if (cell.kind === 'shift' && cell.shift?.start) {
         working.push({ worker: w, shift: cell.shift });
-      } else {
+      } else if (!conExtra.has(w.id)) {
         off.push({ worker: w, cell });
       }
     });
@@ -180,7 +199,7 @@ export default function MallaMobile({
     );
     return { working, off };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [workers, dayIndex, scheduleData, specialDaysData, shifts]);
+  }, [workers, dayIndex, scheduleData, specialDaysData, shifts, extrasHoy]);
 
   const editingWorker = editing ? workers.find((w) => w.id === editing.workerId) : undefined;
   const editingCell = editing ? getCell(editing.workerId, editing.dayIndex) : null;
@@ -305,6 +324,7 @@ export default function MallaMobile({
               shifts={shifts}
               dayIndex={dayIndex}
               collapsible
+              extrasDeDia={extrasDeDia}
             />
           )}
 
@@ -351,6 +371,40 @@ export default function MallaMobile({
                     </button>
                   );
                 })}
+              </div>
+            </section>
+          )}
+
+          {extrasHoy.length > 0 && (
+            <section className="space-y-2">
+              <h2 className="text-sm font-bold text-foreground px-0.5">
+                Extras ({extrasHoy.length})
+              </h2>
+              <div className="bg-card rounded-2xl border border-border overflow-hidden">
+                {extrasHoy.map((e, i) => (
+                  <div key={`${e.nombre}-${e.inicio}-${i}`} className={rowClass}>
+                    <span
+                      aria-hidden
+                      className="w-1.5 self-stretch rounded-full shrink-0 bg-violet-500"
+                    />
+                    <div className="w-14 shrink-0">
+                      <p className="text-lg font-extrabold text-foreground leading-tight tabular-nums">
+                        {e.inicio}
+                      </p>
+                      <p className="text-xs text-muted-foreground tabular-nums">a {e.fin}</p>
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-base font-semibold text-foreground truncate">{e.nombre}</p>
+                      <p className="text-sm text-muted-foreground truncate">
+                        {e.cargo}
+                        {e.area ? ` · ${e.area}` : ''}
+                      </p>
+                    </div>
+                    <span className="text-xs font-bold rounded-lg px-2 py-1 bg-violet-100 text-violet-800">
+                      EXTRA
+                    </span>
+                  </div>
+                ))}
               </div>
             </section>
           )}
