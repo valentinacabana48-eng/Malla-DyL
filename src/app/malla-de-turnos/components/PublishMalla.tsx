@@ -667,16 +667,18 @@ export function PublishModal({
                             className="flex-1 min-w-0 text-left pl-2 pr-3 py-2.5 flex items-center justify-between gap-2 min-h-[44px]"
                           >
                             <span
-                              className={`font-semibold truncate ${elegidos.has(p.workerId) ? 'text-foreground' : 'text-muted-foreground'}`}
+                              className={`font-semibold truncate shrink-0 max-w-[65%] ${elegidos.has(p.workerId) ? 'text-foreground' : 'text-muted-foreground'}`}
                             >
                               {p.name}
                             </span>
-                            <span className="text-xs text-muted-foreground shrink-0">
+                            <span className="text-xs text-muted-foreground truncate min-w-0 text-right">
                               {p.kind === 'nueva'
                                 ? 'Nueva en la malla'
                                 : p.kind === 'sale'
                                   ? 'Ya no está en la sucursal'
-                                  : listDays(p.days)}
+                                  : p.days.length > 6
+                                    ? `${p.days.length} días`
+                                    : listDays(p.days)}
                             </span>
                           </button>
                         </div>
