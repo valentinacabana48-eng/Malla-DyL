@@ -77,7 +77,13 @@ export interface PendingChange {
  * Estado de la publicación de una sucursal y mes: cuándo se publicó, la copia publicada y
  * los cambios hechos después. Se lee al abrir la Malla y al publicar (sin conexión en vivo).
  */
-export function usePublishState(monthLabel: string, sucursal: string | null) {
+export function usePublishState(
+  monthLabel: string,
+  sucursal: string | null,
+  /** Áreas y cargos elegidos en la malla: solo se publica a esas ([] = todas / todos) */
+  areas: string[] = [],
+  cargos: string[] = []
+) {
   const { workers, scheduleData, specialDays, shifts } = useAppContext();
   const monthKey = monthLabelToKey(monthLabel);
   const [publishedAt, setPublishedAt] = useState<string | null>(null);
@@ -159,9 +165,16 @@ export function usePublishState(monthLabel: string, sucursal: string | null) {
     () => workers.filter((w) => w.sucursal === sucursal && w.estado === 'Activo'),
     [workers, sucursal]
   );
+  const filtrado = areas.length > 0 || cargos.length > 0;
+  const enFiltro = useCallback(
+    (w: { area: string; cargo: string }) =>
+      (areas.length === 0 || areas.includes(w.area)) &&
+      (cargos.length === 0 || cargos.includes(w.cargo)),
+    [areas, cargos]
+  );
   const sucursalWorkers = useMemo(
-    () => todasSucursal.filter((w) => seVeEnMes(sinPublicar, w)),
-    [todasSucursal, sinPublicar]
+    () => todasSucursal.filter((w) => seVeEnMes(sinPublicar, w) && enFiltro(w)),
+    [todasSucursal, sinPublicar, enFiltro]
   );
 
   const current = useMemo(() => {
@@ -200,7 +213,10 @@ export function usePublishState(monthLabel: string, sucursal: string | null) {
     const activeIds = new Set(todasSucursal.map((w) => w.id));
     Object.keys(snapshots).forEach((id) => {
       if (!activeIds.has(id)) {
-        const name = workers.find((w) => w.id === id)?.name ?? 'Trabajadora';
+        const w = workers.find((x) => x.id === id);
+        // Con un área o cargo elegido, solo las que eran de ese filtro
+        if (filtrado && (!w || !enFiltro(w))) return;
+        const name = w?.name ?? 'Trabajadora';
         list.push({ workerId: id, name, kind: 'sale', days: [] });
       }
     });
@@ -215,11 +231,16 @@ export function usePublishState(monthLabel: string, sucursal: string | null) {
     current,
     workers,
     monthLabel,
+    filtrado,
+    enFiltro,
   ]);
 
   return {
     monthKey,
     sucursal,
+    filtrado,
+    /** "Cajas" o "Cajas · Cajera": lo que se publica cuando hay filtro */
+    filtroTexto: [...areas, ...cargos].join(' · '),
     loaded,
     publishedAt,
     visibleDesde,
@@ -361,9 +382,12 @@ export function PublishModal({
       (id) => JSON.stringify(ocultos[id] ?? null) !== JSON.stringify(state.ocultos[id] ?? null)
     );
   }, [ocultos, state.ocultos]);
-  // Solo a estas se les publica. null = a todas (la primera vez).
+  // Solo a estas se les publica. null = a todas (la primera vez). Con un área o cargo
+  // elegido en la malla, la primera vez se publica solo a las de ese filtro.
   const soloIds: string[] | null = !publishedAt
-    ? null
+    ? state.filtrado
+      ? sucursalWorkers.map((w) => w.id)
+      : null
     : [...new Set([...pendientesElegidos.map((p) => p.workerId), ...ocultosCambiados])];
   const todosElegidos = pendientesElegidos.length === pending.length;
   const extraTypes = getAllNonWorkingTypes();
@@ -417,7 +441,7 @@ export function PublishModal({
     });
     // Si en la base todavía no está "publicar solo los elegidos" (falta el SQL), se publica a
     // todas como antes, pero solo si no se dejó ningún cambio fuera
-    if (error?.code === 'PGRST202' && todosElegidos) {
+    if (error?.code === 'PGRST202' && todosElegidos && !state.filtrado) {
       ({ data, error } = await supabase.rpc('publish_schedule', {
         p_month_key: monthKey,
         p_sucursal: sucursal,
@@ -427,7 +451,7 @@ export function PublishModal({
       }));
     }
     // Si en la base todavía no está "Definitiva" (falta el SQL), se publica como antes
-    if (error?.code === 'PGRST202' && todosElegidos) {
+    if (error?.code === 'PGRST202' && todosElegidos && !state.filtrado) {
       ({ data, error } = await supabase.rpc('publish_schedule', {
         p_month_key: monthKey,
         p_sucursal: sucursal,
@@ -436,7 +460,7 @@ export function PublishModal({
       }));
     }
     // Si en la base todavía no está la fecha de visibilidad (falta el SQL), se publica sin ella
-    if (error?.code === 'PGRST202' && todosElegidos && !programada) {
+    if (error?.code === 'PGRST202' && todosElegidos && !state.filtrado && !programada) {
       ({ data, error } = await supabase.rpc('publish_schedule', {
         p_month_key: monthKey,
         p_sucursal: sucursal,
@@ -450,7 +474,9 @@ export function PublishModal({
         error.code === 'PGRST202'
           ? !todosElegidos
             ? 'Para publicar solo algunos cambios falta actualizar la base de datos. Marca todos los cambios o pide que la actualicen.'
-            : 'Para publicar con fecha falta actualizar la base de datos. Publica "Desde hoy" o pide que la actualicen.'
+            : state.filtrado
+              ? 'Para publicar solo un área o cargo falta actualizar la base de datos. Quita el filtro o pide que la actualicen.'
+              : 'Para publicar con fecha falta actualizar la base de datos. Publica "Desde hoy" o pide que la actualicen.'
           : 'No se pudo publicar la malla. Revisa tu conexión e intenta de nuevo.'
       );
       return;
@@ -500,6 +526,11 @@ export function PublishModal({
             <p className="text-sm text-muted-foreground">
               {sucursal} · {monthLabel}
             </p>
+            {state.filtrado && (
+              <p className="text-xs font-semibold text-indigo-700 mt-1">
+                Solo se publica: {state.filtroTexto}
+              </p>
+            )}
             {sucursales && sucursales.length > 1 && (
               <div className="flex flex-wrap gap-1.5 mt-2" role="tablist" aria-label="Sucursal">
                 {sucursales.map((s) => (
@@ -636,16 +667,18 @@ export function PublishModal({
                             className="flex-1 min-w-0 text-left pl-2 pr-3 py-2.5 flex items-center justify-between gap-2 min-h-[44px]"
                           >
                             <span
-                              className={`font-semibold truncate ${elegidos.has(p.workerId) ? 'text-foreground' : 'text-muted-foreground'}`}
+                              className={`font-semibold truncate shrink-0 max-w-[65%] ${elegidos.has(p.workerId) ? 'text-foreground' : 'text-muted-foreground'}`}
                             >
                               {p.name}
                             </span>
-                            <span className="text-xs text-muted-foreground shrink-0">
+                            <span className="text-xs text-muted-foreground truncate min-w-0 text-right">
                               {p.kind === 'nueva'
                                 ? 'Nueva en la malla'
                                 : p.kind === 'sale'
                                   ? 'Ya no está en la sucursal'
-                                  : listDays(p.days)}
+                                  : p.days.length > 6
+                                    ? `${p.days.length} días`
+                                    : listDays(p.days)}
                             </span>
                           </button>
                         </div>

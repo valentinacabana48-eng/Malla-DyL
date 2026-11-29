@@ -168,7 +168,13 @@ export default function MallaContent() {
     can('malla_publicar') &&
     !!publishSucursal &&
     (!allowedSucursales || allowedSucursales.includes(publishSucursal));
-  const publishState = usePublishState(selectedMes, canPublish ? publishSucursal : null);
+  // Solo se publica lo que está filtrado (p. ej. solo Cajas)
+  const publishState = usePublishState(
+    selectedMes,
+    canPublish ? publishSucursal : null,
+    selectedAreas,
+    selectedCargos
+  );
   // ─────────────────────────────────────────────────────────────────────────
 
   React.useEffect(() => {
