@@ -1,6 +1,6 @@
 'use client';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Check, Inbox, Printer, X } from 'lucide-react';
+import { Check, Inbox, Printer, Search, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { getSupabase } from '@/lib/supabase/client';
 import { useAuth } from '@/context/AuthContext';
@@ -78,8 +78,27 @@ function diasDe(desde: string, hasta: string) {
 
 function fechaText(iso: string) {
   const [y, m, d] = iso.split('-').map(Number);
-  return `${DOW[new Date(y, m - 1, d).getDay()]} ${d} ${MONTHS[m - 1]}`;
+  // En el historial de una persona pueden salir fechas de otro año
+  const year = y !== new Date().getFullYear() ? ` ${y}` : '';
+  return `${DOW[new Date(y, m - 1, d).getDay()]} ${d} ${MONTHS[m - 1]}${year}`;
 }
+
+// Para buscar por nombre sin importar tildes ni mayúsculas
+const normalizar = (t: string) =>
+  t
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+
+const FILTROS = [
+  ['todas', 'Todas'],
+  ['aprobada', 'Aprobadas'],
+  ['rechazada', 'Rechazadas'],
+  ['pendiente', 'Pendientes'],
+  ['cancelada', 'Canceladas'],
+] as const;
+type Filtro = (typeof FILTROS)[number][0];
 
 export default function SolicitudesContent() {
   const supabase = getSupabase();
@@ -99,6 +118,12 @@ export default function SolicitudesContent() {
   const [loading, setLoading] = useState(true);
   const [missingTable, setMissingTable] = useState(false);
   const [tab, setTab] = useState<'pendientes' | 'respondidas'>('pendientes');
+  // Buscar por nombre: muestra todas las solicitudes de esa persona y cómo terminaron
+  const [query, setQuery] = useState('');
+  const [personaId, setPersonaId] = useState<string | null>(null);
+  const [filtro, setFiltro] = useState<Filtro>('todas');
+  const [historial, setHistorial] = useState<Request[]>([]);
+  const [loadingHist, setLoadingHist] = useState(false);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
   // Turno que queda a cada una al aprobar (se puede ajustar antes de aprobar)
@@ -250,19 +275,89 @@ export default function SolicitudesContent() {
   };
 
   // Solo las de los cargos elegidos para esta persona en Ajustes → Usuarios
-  const mine = solicitudesCargos
-    ? requests.filter((r) =>
-        [r.worker_id, r.companera_id].some((id) => {
-          const c = id ? workerById.get(id)?.cargo : undefined;
-          return !!c && solicitudesCargos.includes(c);
-        })
-      )
-    : requests;
+  const soloMisCargos = (rs: Request[]) =>
+    solicitudesCargos
+      ? rs.filter((r) =>
+          [r.worker_id, r.companera_id].some((id) => {
+            const c = id ? workerById.get(id)?.cargo : undefined;
+            return !!c && solicitudesCargos.includes(c);
+          })
+        )
+      : rs;
+  const mine = soloMisCargos(requests);
   const pending = mine.filter((r) => r.status === 'pendiente');
   const answered = mine
     .filter((r) => r.status !== 'pendiente')
     .sort((a, b) => (b.resolved_at ?? b.created_at).localeCompare(a.resolved_at ?? a.created_at));
-  const list = tab === 'pendientes' ? pending : answered;
+
+  // Personas cuyo nombre calza con lo buscado
+  const q = normalizar(query);
+  const encontradas = useMemo(
+    () =>
+      q
+        ? workers
+            .filter((w) => normalizar(w.name).includes(q))
+            .filter((w) => !solicitudesCargos || solicitudesCargos.includes(w.cargo))
+        : [],
+    [q, workers, solicitudesCargos]
+  );
+  const idsBuscados = (
+    personaId && encontradas.some((w) => w.id === personaId)
+      ? [personaId]
+      : encontradas.map((w) => w.id)
+  )
+    .slice(0, 50)
+    .join(',');
+
+  // Todo el historial de esas personas (no solo los últimos 45 días)
+  useEffect(() => {
+    if (!idsBuscados) {
+      setHistorial([]);
+      return;
+    }
+    let cancel = false;
+    setLoadingHist(true);
+    const t = setTimeout(async () => {
+      const { data, error } = await supabase
+        .from('shift_requests')
+        .select('*')
+        .in('worker_id', idsBuscados.split(','))
+        .order('fecha', { ascending: false })
+        .limit(1000);
+      if (cancel) return;
+      if (error) console.error('Historial:', error);
+      setHistorial((data as Request[]) ?? []);
+      setLoadingHist(false);
+    }, 250);
+    return () => {
+      cancel = true;
+      clearTimeout(t);
+    };
+    // requests: se vuelve a cargar después de aprobar o rechazar
+  }, [idsBuscados, supabase, requests]);
+
+  const buscando = q.length > 0;
+  const conteo = (s: Filtro) =>
+    s === 'todas' ? historial.length : historial.filter((r) => r.status === s).length;
+  const porTipo = [
+    ['libre', 'día libre', 'días libres'],
+    ['permiso', 'permiso', 'permisos'],
+    ['cambio', 'cambio de turno', 'cambios de turno'],
+    ['intercambio', 'cambio con compañera', 'cambios con compañera'],
+  ]
+    .map(([t, uno, varios]) => {
+      const n = historial.filter((r) => r.tipo === t).length;
+      return n ? `${n} ${n === 1 ? uno : varios}` : '';
+    })
+    .filter(Boolean)
+    .join(' · ');
+  const persona = idsBuscados && !idsBuscados.includes(',') ? workerById.get(idsBuscados) : null;
+
+  const list = buscando
+    ? historial.filter((r) => filtro === 'todas' || r.status === filtro)
+    : tab === 'pendientes'
+      ? pending
+      : answered;
 
   const resolve = async (r: Request, aprobar: boolean) => {
     setBusy(r.id);
@@ -346,7 +441,128 @@ export default function SolicitudesContent() {
         </p>
       </div>
 
-      <div className="grid grid-cols-2 gap-1 bg-muted p-1 rounded-xl mb-4 max-w-sm">
+      <div className="relative mb-3 max-w-sm">
+        <Search
+          size={15}
+          className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none"
+        />
+        <input
+          type="text"
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setPersonaId(null);
+            setFiltro('todas');
+          }}
+          placeholder="Buscar por nombre"
+          className="w-full pl-9 pr-9 py-2.5 bg-card border border-border rounded-xl text-base lg:text-sm focus:outline-none focus:ring-2 focus:ring-ring placeholder:text-muted-foreground/60"
+        />
+        {query && (
+          <button
+            type="button"
+            onClick={() => {
+              setQuery('');
+              setPersonaId(null);
+              setFiltro('todas');
+            }}
+            aria-label="Borrar búsqueda"
+            className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-lg text-muted-foreground hover:bg-muted"
+          >
+            <X size={15} />
+          </button>
+        )}
+      </div>
+
+      {buscando && (
+        <div className="bg-card border border-border rounded-2xl px-4 py-3 mb-4 flex flex-col gap-2.5">
+          {encontradas.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Nadie se llama así.</p>
+          ) : (
+            <>
+              {encontradas.length > 1 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {encontradas.slice(0, 12).map((w) => (
+                    <button
+                      key={w.id}
+                      type="button"
+                      onClick={() => {
+                        setPersonaId(personaId === w.id ? null : w.id);
+                        setFiltro('todas');
+                      }}
+                      aria-pressed={personaId === w.id}
+                      className={`px-2.5 py-1 rounded-full border text-xs font-semibold ${
+                        personaId === w.id
+                          ? 'border-secondary bg-secondary text-white'
+                          : 'border-border text-foreground hover:bg-muted/50'
+                      }`}
+                    >
+                      {w.name}
+                    </button>
+                  ))}
+                  {encontradas.length > 12 && (
+                    <span className="text-xs text-muted-foreground self-center">
+                      y {encontradas.length - 12} más. Escribe más del nombre.
+                    </span>
+                  )}
+                </div>
+              )}
+              <div>
+                <p className="font-semibold text-foreground">
+                  {persona ? persona.name : `${encontradas.length} personas`}
+                  {persona && (
+                    <span className="font-normal text-muted-foreground text-sm">
+                      {' '}
+                      {[persona.cargo, multiSucursal ? persona.sucursal : null]
+                        .filter(Boolean)
+                        .map((x) => `· ${x}`)
+                        .join(' ')}
+                    </span>
+                  )}
+                </p>
+                <p className="text-sm text-muted-foreground">
+                  {loadingHist
+                    ? 'Buscando…'
+                    : historial.length === 0
+                      ? 'No ha hecho solicitudes.'
+                      : `${historial.length} ${
+                          historial.length === 1 ? 'solicitud' : 'solicitudes'
+                        } en total${porTipo ? `: ${porTipo}` : ''}`}
+                </p>
+              </div>
+              {!loadingHist && historial.length > 0 && (
+                <div className="grid grid-cols-5 gap-1.5">
+                  {FILTROS.map(([key, label]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setFiltro(key)}
+                      aria-pressed={filtro === key}
+                      className={`flex flex-col items-center rounded-xl border px-0.5 py-1.5 min-w-0 ${
+                        filtro === key
+                          ? 'border-secondary ring-1 ring-secondary bg-muted/40'
+                          : 'border-border hover:bg-muted/40'
+                      } ${key !== 'todas' ? STATUS[key].cls : ''}`}
+                    >
+                      <span className="text-lg font-bold leading-tight tabular-nums">
+                        {conteo(key)}
+                      </span>
+                      <span className="text-[10px] sm:text-[11px] font-semibold leading-tight">
+                        {label}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      )}
+
+      <div
+        className={`grid grid-cols-2 gap-1 bg-muted p-1 rounded-xl mb-4 max-w-sm ${
+          buscando ? 'hidden' : ''
+        }`}
+      >
         {(
           [
             ['pendientes', `Pendientes (${pending.length})`],
@@ -371,12 +587,14 @@ export default function SolicitudesContent() {
         <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
           Falta preparar la base de datos para las solicitudes (el SQL de Supabase).
         </p>
-      ) : loading ? (
+      ) : loading || (buscando && loadingHist) ? (
         <p className="text-sm text-muted-foreground">Cargando…</p>
       ) : list.length === 0 ? (
-        <p className="text-sm text-muted-foreground bg-card border border-border rounded-2xl px-4 py-8 text-center">
-          {tab === 'pendientes' ? 'No hay solicitudes por responder.' : 'Aún no hay respondidas.'}
-        </p>
+        buscando ? null : (
+          <p className="text-sm text-muted-foreground bg-card border border-border rounded-2xl px-4 py-8 text-center">
+            {tab === 'pendientes' ? 'No hay solicitudes por responder.' : 'Aún no hay respondidas.'}
+          </p>
+        )
       ) : (
         <ul className="flex flex-col gap-3">
           {list.map((r) => {
