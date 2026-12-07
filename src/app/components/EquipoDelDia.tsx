@@ -221,12 +221,19 @@ export default function EquipoDelDia({
     sinPublicar,
   ]);
 
+  // Tocar un cuadro (mañana, largo, tarde) deja en la lista solo a esa gente
+  const [filtro, setFiltro] = useState<GrupoTurno | null>(null);
+  const trabajanVista = useMemo(
+    () => (filtro ? dia.trabajan.filter((p) => p.grupo === filtro) : dia.trabajan),
+    [filtro, dia.trabajan]
+  );
+
   const grupos = useMemo(() => {
     if (!esHoy) return null;
     const enTurno: Persona[] = [];
     const entran: Persona[] = [];
     const salieron: Persona[] = [];
-    dia.trabajan.forEach((p) => {
+    trabajanVista.forEach((p) => {
       const ini = aMinutos(p.shift.start);
       const fin = aMinutos(p.shift.end);
       if (ahora.minuto < ini) entran.push(p);
@@ -238,7 +245,7 @@ export default function EquipoDelDia({
       (a, b) => a.shift.end.localeCompare(b.shift.end) || a.worker.name.localeCompare(b.worker.name)
     );
     return { enTurno, entran, salieron };
-  }, [esHoy, dia.trabajan, ahora.minuto]);
+  }, [esHoy, trabajanVista, ahora.minuto]);
 
   const [d0, m0] = [diaSemana(fecha), Number(fecha.slice(5, 7)) - 1];
   const tituloDia = esHoy
@@ -294,8 +301,22 @@ export default function EquipoDelDia({
 
       {workers.length > 0 && dia.trabajan.length > 0 && (
         <>
-          <ResumenGrupos personas={dia.trabajan} />
+          <ResumenGrupos personas={dia.trabajan} filtro={filtro} onFiltro={setFiltro} />
           <LineaDelDia personas={dia.trabajan} ahora={esHoy ? ahora.minuto : null} />
+          {filtro && (
+            <div className="flex flex-wrap items-center gap-2 mb-4 rounded-xl border border-border bg-muted/40 px-3 py-2 text-sm">
+              <span className="text-foreground">
+                Mostrando solo turno <b>{GRUPO_INFO[filtro].label.toLowerCase()}</b>
+              </span>
+              <button
+                type="button"
+                onClick={() => setFiltro(null)}
+                className="ml-auto rounded-lg border border-border bg-card px-2.5 py-1 text-xs font-semibold text-secondary hover:border-secondary/40"
+              >
+                Ver todas
+              </button>
+            </div>
+          )}
         </>
       )}
 
@@ -335,13 +356,14 @@ export default function EquipoDelDia({
           )}
           {grupos.salieron.length > 0 && (
             <Grupo
+              key={filtro ?? 'todas'}
               titulo="Ya salieron"
               icono={<LogOut size={14} className="text-slate-400" />}
               personas={grupos.salieron}
               detalle={(p) => `Salió ${hora(p.shift.end)}`}
               detalleClass="text-slate-500"
               variasSucursales={variasSucursales}
-              cerrado
+              cerrado={!filtro}
             />
           )}
           <Ausentes
@@ -353,14 +375,14 @@ export default function EquipoDelDia({
       ) : (
         <div className="space-y-5">
           <div className="grid grid-cols-2 gap-2">
-            <Cifra valor={dia.trabajan.length} texto="Trabajan" color="blue" />
+            <Cifra valor={trabajanVista.length} texto="Trabajan" color="blue" />
             <Cifra valor={dia.ausentes.length} texto="No vienen" color="slate" />
           </div>
           <Grupo
             titulo="Trabajan"
             icono={<Clock size={14} className="text-blue-600" />}
             vacio="No hay turnos asignados para este día."
-            personas={dia.trabajan}
+            personas={trabajanVista}
             detalle={(p) => `Entra ${hora(p.shift.start)}`}
             detalleClass="text-blue-700"
             variasSucursales={variasSucursales}
@@ -541,7 +563,15 @@ function Ausentes({
 }
 
 /** Cuántas son de mañana, de turno largo y de tarde */
-function ResumenGrupos({ personas }: { personas: Persona[] }) {
+function ResumenGrupos({
+  personas,
+  filtro,
+  onFiltro,
+}: {
+  personas: Persona[];
+  filtro: GrupoTurno | null;
+  onFiltro: (g: GrupoTurno | null) => void;
+}) {
   const orden: GrupoTurno[] = ['manana', 'largo', 'tarde'];
   const textos: Record<GrupoTurno, string> = {
     manana: 'De mañana',
@@ -560,11 +590,26 @@ function ResumenGrupos({ personas }: { personas: Persona[] }) {
               ? `Entran ${entradas[0]}`
               : `Entran ${entradas[0]} a ${entradas[entradas.length - 1]}`;
         return (
-          <div key={g} className={`rounded-xl border px-3 py-2.5 ${GRUPO_INFO[g].card}`}>
+          <button
+            key={g}
+            type="button"
+            onClick={() => onFiltro(filtro === g ? null : g)}
+            aria-pressed={filtro === g}
+            className={`text-left flex flex-col justify-start rounded-xl border px-3 py-2.5 transition-all ${GRUPO_INFO[g].card} ${
+              filtro === g
+                ? 'ring-2 ring-offset-1 ring-current'
+                : filtro
+                  ? 'opacity-50 hover:opacity-80'
+                  : 'hover:shadow-sm'
+            }`}
+          >
             <p className="text-2xl font-extrabold leading-none">{lista.length}</p>
             <p className="text-xs font-bold mt-1 leading-tight">{textos[g]}</p>
             {rango && <p className="text-[11px] opacity-80 leading-tight mt-0.5">{rango}</p>}
-          </div>
+            <p className="text-[10px] font-semibold opacity-70 mt-1">
+              {filtro === g ? 'Toca para ver todas' : 'Toca para ver quiénes'}
+            </p>
+          </button>
         );
       })}
     </div>
