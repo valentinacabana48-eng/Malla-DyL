@@ -15,6 +15,7 @@ import { useAppContext, monthLabelToKey } from '@/context/AppContext';
 import MultiSelect from '@/components/ui/MultiSelect';
 import { useCargoOptions } from '@/hooks/useCargoOptions';
 import CoberturaLugares from './CoberturaLugares';
+import EquipoDelDia from './EquipoDelDia';
 
 const MULTI_LABEL =
   'block text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1.5';
@@ -301,6 +302,11 @@ export default function DashboardContent() {
           <span className="font-semibold text-foreground text-xs">{selectedDateLabel}</span>
         </div>
       </div>
+
+      {/* Quién trabaja hoy y los próximos días */}
+      {!loading && (
+        <EquipoDelDia workers={filteredWorkers} variasSucursales={sucursalList.length > 1} />
+      )}
 
       {/* Birthday alerts */}
       {birthdayWorkers.length > 0 && (
