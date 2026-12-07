@@ -590,6 +590,19 @@ function LineaDelDia({ personas, ahora }: { personas: Persona[]; ahora: number |
   const max = Math.max(1, ...filas.map((f) => f.total));
   const horaActual = ahora !== null ? Math.floor(ahora / 60) : null;
   const orden: GrupoTurno[] = ['tarde', 'largo', 'manana'];
+  // Dónde va el día: de 0 (primera entrada) a 1 (último cierre)
+  const total = Math.max(1, (hasta - desde) * 60);
+  const avance = ahora !== null ? (ahora - desde * 60) / total : null;
+  const enRango = avance !== null && avance >= 0 && avance <= 1;
+  const horaTxt =
+    ahora !== null
+      ? `${String(Math.floor(ahora / 60)).padStart(2, '0')}:${String(ahora % 60).padStart(2, '0')}`
+      : '';
+  const faltan = ahora !== null ? hasta * 60 - ahora : 0;
+  const faltanTxt =
+    faltan >= 60
+      ? `${Math.floor(faltan / 60)} h ${faltan % 60 > 0 ? `${faltan % 60} min ` : ''}`
+      : `${faltan} min `;
   return (
     <div className="rounded-xl border border-border p-3 lg:p-4 mb-5">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
@@ -605,51 +618,81 @@ function LineaDelDia({ personas, ahora }: { personas: Persona[]; ahora: number |
           ))}
         </div>
       </div>
-      <div
-        className="grid gap-0.5 lg:gap-1"
-        style={{ gridTemplateColumns: `repeat(${filas.length}, minmax(0, 1fr))` }}
-      >
-        {filas.map((f) => {
-          const esAhora = f.h === horaActual;
-          return (
-            <div
-              key={f.h}
-              className={`flex flex-col items-center rounded-md pt-1 ${esAhora ? 'bg-secondary/10' : ''}`}
-              title={`${String(f.h).padStart(2, '0')}:00: ${f.total} personas`}
-            >
-              <span
-                className={`text-xs font-bold font-tabular ${esAhora ? 'text-secondary' : 'text-foreground'}`}
+      <div className="relative pt-5">
+        {enRango && (
+          // Línea de «ahora»: se mueve sola cada minuto
+          <div
+            className="absolute top-0 bottom-5 z-10 pointer-events-none flex flex-col items-center"
+            style={{ left: `${avance! * 100}%`, transform: 'translateX(-50%)' }}
+          >
+            <span className="rounded-full bg-red-500 text-white text-[10px] font-bold px-1.5 py-0.5 leading-none shadow-sm whitespace-nowrap">
+              Ahora {horaTxt}
+            </span>
+            <span className="flex-1 w-0.5 bg-red-500" />
+          </div>
+        )}
+        <div
+          className="grid gap-0.5 lg:gap-1"
+          style={{ gridTemplateColumns: `repeat(${filas.length}, minmax(0, 1fr))` }}
+        >
+          {filas.map((f) => {
+            const esAhora = f.h === horaActual;
+            const pasada = horaActual !== null && f.h < horaActual;
+            return (
+              <div
+                key={f.h}
+                className={`flex flex-col items-center rounded-md pt-1 ${esAhora ? 'bg-red-50' : ''} ${pasada ? 'opacity-40' : ''}`}
+                title={`${String(f.h).padStart(2, '0')}:00: ${f.total} personas`}
               >
-                {f.total}
-              </span>
-              <div className="w-full h-20 lg:h-24 flex items-end justify-center px-0.5">
-                <div
-                  className="w-full max-w-[26px] flex flex-col rounded-t-md overflow-hidden"
-                  style={{ height: `${Math.max(3, (f.total / max) * 100)}%` }}
+                <span
+                  className={`text-xs font-bold font-tabular ${esAhora ? 'relative z-20 rounded bg-red-500 px-1 text-white' : 'text-foreground'}`}
                 >
-                  {orden.map((g) =>
-                    f.porGrupo[g] > 0 ? (
-                      <div
-                        key={g}
-                        className={GRUPO_INFO[g].bar}
-                        style={{ flexGrow: f.porGrupo[g] }}
-                      />
-                    ) : null
-                  )}
+                  {f.total}
+                </span>
+                <div className="w-full h-20 lg:h-24 flex items-end justify-center px-0.5">
+                  <div
+                    className="w-full max-w-[26px] flex flex-col rounded-t-md overflow-hidden"
+                    style={{ height: `${Math.max(3, (f.total / max) * 100)}%` }}
+                  >
+                    {orden.map((g) =>
+                      f.porGrupo[g] > 0 ? (
+                        <div
+                          key={g}
+                          className={GRUPO_INFO[g].bar}
+                          style={{ flexGrow: f.porGrupo[g] }}
+                        />
+                      ) : null
+                    )}
+                  </div>
                 </div>
+                <span
+                  className={`mt-1 text-[10px] lg:text-[11px] font-semibold font-tabular ${esAhora ? 'text-red-600' : 'text-muted-foreground'}`}
+                >
+                  {String(f.h % 24).padStart(2, '0')}
+                </span>
               </div>
-              <span
-                className={`mt-1 text-[10px] lg:text-[11px] font-semibold font-tabular ${esAhora ? 'text-secondary' : 'text-muted-foreground'}`}
-              >
-                {String(f.h % 24).padStart(2, '0')}
-              </span>
-              {esAhora && (
-                <span className="text-[9px] font-bold text-secondary leading-none pb-1">ahora</span>
-              )}
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
       </div>
+      {ahora !== null && (
+        // Barra de avance del día
+        <div className="mt-3">
+          <div className="h-2.5 rounded-full bg-muted overflow-hidden">
+            <div
+              className="h-full rounded-full bg-red-500"
+              style={{ width: `${Math.min(1, Math.max(0, avance ?? 0)) * 100}%` }}
+            />
+          </div>
+          <p className="mt-1.5 text-xs font-semibold text-foreground">
+            {avance !== null && avance < 0
+              ? `Son las ${horaTxt}: todavía no entra nadie`
+              : avance !== null && avance > 1
+                ? `Son las ${horaTxt}: ya terminaron todos los turnos de hoy`
+                : `Son las ${horaTxt} · faltan ${faltanTxt}para que salga la última persona`}
+          </p>
+        </div>
+      )}
     </div>
   );
 }
