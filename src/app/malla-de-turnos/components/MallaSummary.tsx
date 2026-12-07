@@ -239,7 +239,7 @@ type DaySource = {
 };
 
 // Minutos de la hora de salida (si pasa la medianoche, se suma un día)
-function salidaMins(start: string, end: string): number | null {
+export function salidaMins(start: string, end: string): number | null {
   const m = (t: string) => {
     const x = /^(\d{1,2}):(\d{2})/.exec(t || '');
     return x ? parseInt(x[1], 10) * 60 + parseInt(x[2], 10) : null;
@@ -251,7 +251,7 @@ function salidaMins(start: string, end: string): number | null {
 }
 
 /** Margen para contar como «cierra»: sale hasta 30 minutos antes del último turno del día */
-const MARGEN_CIERRE = 30;
+export const MARGEN_CIERRE = 30;
 
 // Cuántas cierran el día: las que salen a la hora del último turno del día (o hasta 30 min antes)
 function contarCierre(salidas: number[]): { cierran: number; hora: string | null } {

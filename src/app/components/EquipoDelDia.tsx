@@ -1,7 +1,18 @@
 'use client';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Users, Clock, LogIn, LogOut, CalendarOff, Coffee, ChevronDown } from 'lucide-react';
-import { useAppContext, addDaysISO, type Worker, type Shift } from '@/context/AppContext';
+import {
+  useAppContext,
+  addDaysISO,
+  type Worker,
+  type Shift,
+  INICIO_TARDE_RESUMEN,
+} from '@/context/AppContext';
+import {
+  grupoTurno,
+  salidaMins,
+  type GrupoTurno,
+} from '@/app/malla-de-turnos/components/MallaSummary';
 import { seVeEnMes, useMesSinPublicar } from '@/hooks/useMesSinPublicar';
 
 // ─── Quién trabaja hoy y quién viene ─────────────────────────────────────────
@@ -65,7 +76,29 @@ interface Persona {
   worker: Worker;
   shift: Shift;
   colacion: string | null;
+  grupo: GrupoTurno;
 }
+
+const GRUPO_INFO: Record<GrupoTurno, { label: string; tag: string; card: string; bar: string }> = {
+  manana: {
+    label: 'Mañana',
+    tag: 'bg-sky-100 text-sky-800',
+    card: 'bg-sky-50 border-sky-200 text-sky-800',
+    bar: 'bg-sky-400',
+  },
+  largo: {
+    label: 'Largo',
+    tag: 'bg-green-100 text-green-800',
+    card: 'bg-green-50 border-green-200 text-green-800',
+    bar: 'bg-green-500',
+  },
+  tarde: {
+    label: 'Tarde',
+    tag: 'bg-orange-100 text-orange-800',
+    card: 'bg-orange-50 border-orange-200 text-orange-800',
+    bar: 'bg-orange-400',
+  },
+};
 
 interface Ausente {
   worker: Worker;
@@ -88,6 +121,7 @@ export default function EquipoDelDia({
     ensureMonths,
     getColacionHora,
     getAllNonWorkingTypes,
+    getInicioTarde,
   } = useAppContext();
 
   // Se actualiza cada minuto para que «ahora» cambie solo
@@ -142,7 +176,27 @@ export default function EquipoDelDia({
         worker: w,
         shift,
         colacion: getColacionHora(w, fecha, code)?.hora ?? null,
+        grupo: 'manana',
       });
+    });
+    // Mañana, largo (se queda hasta el cierre de su sucursal ese día) o tarde
+    const ultimaPorSucursal: Record<string, number> = {};
+    trabajan.forEach((p) => {
+      const sal = salidaMins(p.shift.start, p.shift.end);
+      if (sal !== null)
+        ultimaPorSucursal[p.worker.sucursal] = Math.max(
+          ultimaPorSucursal[p.worker.sucursal] ?? 0,
+          sal
+        );
+    });
+    trabajan.forEach((p) => {
+      p.grupo = grupoTurno(
+        aMinutos(p.shift.start),
+        salidaMins(p.shift.start, p.shift.end),
+        getInicioTarde(p.worker.sucursal, INICIO_TARDE_RESUMEN),
+        true,
+        ultimaPorSucursal[p.worker.sucursal] ?? null
+      );
     });
     const porHora = (a: Persona, b: Persona) =>
       a.shift.start.localeCompare(b.shift.start) ||
@@ -163,6 +217,7 @@ export default function EquipoDelDia({
     fecha,
     tipos,
     getColacionHora,
+    getInicioTarde,
     sinPublicar,
   ]);
 
@@ -236,6 +291,13 @@ export default function EquipoDelDia({
           );
         })}
       </div>
+
+      {workers.length > 0 && dia.trabajan.length > 0 && (
+        <>
+          <ResumenGrupos personas={dia.trabajan} />
+          <LineaDelDia personas={dia.trabajan} ahora={esHoy ? ahora.minuto : null} />
+        </>
+      )}
 
       {workers.length === 0 ? (
         <p className="text-sm text-muted-foreground text-center py-6">
@@ -389,8 +451,13 @@ function Grupo({
                     {p.worker.initials}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold text-foreground leading-tight truncate">
-                      {p.worker.name}
+                    <p className="text-sm font-semibold text-foreground leading-tight flex items-center gap-1.5 min-w-0">
+                      <span className="truncate">{p.worker.name}</span>
+                      <span
+                        className={`shrink-0 rounded px-1.5 py-px text-[10px] font-bold ${GRUPO_INFO[p.grupo].tag}`}
+                      >
+                        {GRUPO_INFO[p.grupo].label}
+                      </span>
                     </p>
                     <p className="text-xs text-muted-foreground flex flex-wrap items-center gap-x-1.5">
                       <span className="font-semibold text-foreground font-tabular">
@@ -469,6 +536,120 @@ function Ausentes({
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Cuántas son de mañana, de turno largo y de tarde */
+function ResumenGrupos({ personas }: { personas: Persona[] }) {
+  const orden: GrupoTurno[] = ['manana', 'largo', 'tarde'];
+  const textos: Record<GrupoTurno, string> = {
+    manana: 'De mañana',
+    largo: 'Turno largo',
+    tarde: 'De tarde',
+  };
+  return (
+    <div className="grid grid-cols-3 gap-2 mb-4">
+      {orden.map((g) => {
+        const lista = personas.filter((p) => p.grupo === g);
+        const entradas = lista.map((p) => hora(p.shift.start)).sort();
+        const rango =
+          entradas.length === 0
+            ? ''
+            : entradas[0] === entradas[entradas.length - 1]
+              ? `Entran ${entradas[0]}`
+              : `Entran ${entradas[0]} a ${entradas[entradas.length - 1]}`;
+        return (
+          <div key={g} className={`rounded-xl border px-3 py-2.5 ${GRUPO_INFO[g].card}`}>
+            <p className="text-2xl font-extrabold leading-none">{lista.length}</p>
+            <p className="text-xs font-bold mt-1 leading-tight">{textos[g]}</p>
+            {rango && <p className="text-[11px] opacity-80 leading-tight mt-0.5">{rango}</p>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Línea del día: cuántas personas hay en cada hora */
+function LineaDelDia({ personas, ahora }: { personas: Persona[]; ahora: number | null }) {
+  const tramos = personas.map((p) => {
+    const ini = aMinutos(p.shift.start);
+    return { ini, fin: salidaMins(p.shift.start, p.shift.end) ?? ini, grupo: p.grupo };
+  });
+  const desde = Math.floor(Math.min(...tramos.map((t) => t.ini)) / 60);
+  const hasta = Math.ceil(Math.max(...tramos.map((t) => t.fin)) / 60);
+  const horas = Array.from({ length: Math.max(0, hasta - desde) }, (_, i) => desde + i);
+  // Cuenta a quien está en algún momento de esa hora
+  const filas = horas.map((h) => {
+    const enHora = tramos.filter((t) => t.ini < (h + 1) * 60 && t.fin > h * 60);
+    const porGrupo = { manana: 0, largo: 0, tarde: 0 } as Record<GrupoTurno, number>;
+    enHora.forEach((t) => porGrupo[t.grupo]++);
+    return { h, total: enHora.length, porGrupo };
+  });
+  const max = Math.max(1, ...filas.map((f) => f.total));
+  const horaActual = ahora !== null ? Math.floor(ahora / 60) : null;
+  const orden: GrupoTurno[] = ['tarde', 'largo', 'manana'];
+  return (
+    <div className="rounded-xl border border-border p-3 lg:p-4 mb-5">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
+          Cuántas hay a cada hora
+        </p>
+        <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
+          {(['manana', 'largo', 'tarde'] as GrupoTurno[]).map((g) => (
+            <span key={g} className="flex items-center gap-1">
+              <span className={`w-2.5 h-2.5 rounded-sm ${GRUPO_INFO[g].bar}`} />
+              {GRUPO_INFO[g].label}
+            </span>
+          ))}
+        </div>
+      </div>
+      <div
+        className="grid gap-0.5 lg:gap-1"
+        style={{ gridTemplateColumns: `repeat(${filas.length}, minmax(0, 1fr))` }}
+      >
+        {filas.map((f) => {
+          const esAhora = f.h === horaActual;
+          return (
+            <div
+              key={f.h}
+              className={`flex flex-col items-center rounded-md pt-1 ${esAhora ? 'bg-secondary/10' : ''}`}
+              title={`${String(f.h).padStart(2, '0')}:00: ${f.total} personas`}
+            >
+              <span
+                className={`text-xs font-bold font-tabular ${esAhora ? 'text-secondary' : 'text-foreground'}`}
+              >
+                {f.total}
+              </span>
+              <div className="w-full h-20 lg:h-24 flex items-end justify-center px-0.5">
+                <div
+                  className="w-full max-w-[26px] flex flex-col rounded-t-md overflow-hidden"
+                  style={{ height: `${Math.max(3, (f.total / max) * 100)}%` }}
+                >
+                  {orden.map((g) =>
+                    f.porGrupo[g] > 0 ? (
+                      <div
+                        key={g}
+                        className={GRUPO_INFO[g].bar}
+                        style={{ flexGrow: f.porGrupo[g] }}
+                      />
+                    ) : null
+                  )}
+                </div>
+              </div>
+              <span
+                className={`mt-1 text-[10px] lg:text-[11px] font-semibold font-tabular ${esAhora ? 'text-secondary' : 'text-muted-foreground'}`}
+              >
+                {String(f.h % 24).padStart(2, '0')}
+              </span>
+              {esAhora && (
+                <span className="text-[9px] font-bold text-secondary leading-none pb-1">ahora</span>
+              )}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }
