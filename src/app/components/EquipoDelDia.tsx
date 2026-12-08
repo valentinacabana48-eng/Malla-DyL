@@ -14,6 +14,7 @@ import {
   type GrupoTurno,
 } from '@/app/malla-de-turnos/components/MallaSummary';
 import { seVeEnMes, useMesSinPublicar } from '@/hooks/useMesSinPublicar';
+import { tramoDe, estaALas, entraEnHora, saleEnHora, horasDelDia } from '@/lib/porHora';
 
 // ─── Quién trabaja hoy y quién viene ─────────────────────────────────────────
 // Lista con nombre y horario de la gente de la sucursal: hoy (quién está ahora, quién
@@ -108,11 +109,14 @@ interface Ausente {
 export default function EquipoDelDia({
   workers,
   variasSucursales,
+  cajas,
 }: {
   /** Gente que se muestra (ya filtrada por sucursal, área y cargo) */
   workers: Worker[];
   /** Si hay más de una sucursal, se muestra la sucursal junto al nombre */
   variasSucursales: boolean;
+  /** Cajas de la sucursal, solo mirando a las cajeras (para «cajas vacías»); null = no se muestra */
+  cajas: number | null;
 }) {
   const {
     scheduleData,
@@ -302,7 +306,7 @@ export default function EquipoDelDia({
       {workers.length > 0 && dia.trabajan.length > 0 && (
         <>
           <ResumenGrupos personas={dia.trabajan} filtro={filtro} onFiltro={setFiltro} />
-          <LineaDelDia personas={dia.trabajan} ahora={esHoy ? ahora.minuto : null} />
+          <LineaDelDia personas={dia.trabajan} ahora={esHoy ? ahora.minuto : null} cajas={cajas} />
           {filtro && (
             <div className="flex flex-wrap items-center gap-2 mb-4 rounded-xl border border-border bg-muted/40 px-3 py-2 text-sm">
               <span className="text-foreground">
@@ -617,20 +621,31 @@ function ResumenGrupos({
 }
 
 /** Línea del día: cuántas personas hay en cada hora */
-function LineaDelDia({ personas, ahora }: { personas: Persona[]; ahora: number | null }) {
-  const tramos = personas.map((p) => {
-    const ini = aMinutos(p.shift.start);
-    return { ini, fin: salidaMins(p.shift.start, p.shift.end) ?? ini, grupo: p.grupo };
-  });
-  const desde = Math.floor(Math.min(...tramos.map((t) => t.ini)) / 60);
-  const hasta = Math.ceil(Math.max(...tramos.map((t) => t.fin)) / 60);
-  const horas = Array.from({ length: Math.max(0, hasta - desde) }, (_, i) => desde + i);
-  // Cuenta a quien está en algún momento de esa hora
+function LineaDelDia({
+  personas,
+  ahora,
+  cajas,
+}: {
+  personas: Persona[];
+  ahora: number | null;
+  cajas: number | null;
+}) {
+  // Misma regla que el resumen del día (src/lib/porHora.ts)
+  const tramos = personas.map((p) => ({ ...tramoDe(p.shift.start, p.shift.end), grupo: p.grupo }));
+  const horas = horasDelDia(tramos);
+  const desde = horas[0] ?? 0;
+  const hasta = (horas[horas.length - 1] ?? 0) + 1;
   const filas = horas.map((h) => {
-    const enHora = tramos.filter((t) => t.ini < (h + 1) * 60 && t.fin > h * 60);
+    const enHora = tramos.filter((t) => estaALas(t, h));
     const porGrupo = { manana: 0, largo: 0, tarde: 0 } as Record<GrupoTurno, number>;
     enHora.forEach((t) => porGrupo[t.grupo]++);
-    return { h, total: enHora.length, porGrupo };
+    return {
+      h,
+      total: enHora.length,
+      porGrupo,
+      entran: tramos.filter((t) => entraEnHora(t, h)).length,
+      salen: tramos.filter((t) => saleEnHora(t, h)).length,
+    };
   });
   const max = Math.max(1, ...filas.map((f) => f.total));
   const horaActual = ahora !== null ? Math.floor(ahora / 60) : null;
@@ -643,7 +658,9 @@ function LineaDelDia({ personas, ahora }: { personas: Persona[]; ahora: number |
     ahora !== null
       ? `${String(Math.floor(ahora / 60)).padStart(2, '0')}:${String(ahora % 60).padStart(2, '0')}`
       : '';
-  const faltan = ahora !== null ? hasta * 60 - ahora : 0;
+  const ultimaSalida = Math.max(...tramos.map((t) => t.fin));
+  const primeraEntrada = Math.min(...tramos.map((t) => t.ini));
+  const faltan = ahora !== null ? ultimaSalida - ahora : 0;
   const faltanTxt =
     faltan >= 60
       ? `${Math.floor(faltan / 60)} h ${faltan % 60 > 0 ? `${faltan % 60} min ` : ''}`
@@ -651,24 +668,36 @@ function LineaDelDia({ personas, ahora }: { personas: Persona[]; ahora: number |
   return (
     <div className="rounded-xl border border-border p-3 lg:p-4 mb-5">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-        <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
-          Cuántas hay a cada hora
-        </p>
-        <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
+        <div>
+          <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
+            Cuántas hay a cada hora
+          </p>
+          <p className="text-[11px] text-muted-foreground mt-0.5">
+            El número es cuántas están trabajando a esa hora en punto
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
           {(['manana', 'largo', 'tarde'] as GrupoTurno[]).map((g) => (
             <span key={g} className="flex items-center gap-1">
               <span className={`w-2.5 h-2.5 rounded-sm ${GRUPO_INFO[g].bar}`} />
               {GRUPO_INFO[g].label}
             </span>
           ))}
+          <span className="text-green-600 font-semibold">+ entran</span>
+          <span className="text-red-500 font-semibold">− salen</span>
+          {cajas !== null && <span className="text-orange-500 font-semibold">cajas vacías</span>}
         </div>
       </div>
       <div className="relative pt-5">
         {enRango && (
           // Línea de «ahora»: se mueve sola cada minuto
           <div
-            className="absolute top-0 bottom-5 z-10 pointer-events-none flex flex-col items-center"
-            style={{ left: `${avance! * 100}%`, transform: 'translateX(-50%)' }}
+            className="absolute top-0 z-10 pointer-events-none flex flex-col items-center"
+            style={{
+              left: `${avance! * 100}%`,
+              transform: 'translateX(-50%)',
+              bottom: cajas !== null ? 60 : 46,
+            }}
           >
             <span className="rounded-full bg-red-500 text-white text-[10px] font-bold px-1.5 py-0.5 leading-none shadow-sm whitespace-nowrap">
               Ahora {horaTxt}
@@ -715,6 +744,19 @@ function LineaDelDia({ personas, ahora }: { personas: Persona[]; ahora: number |
                 >
                   {String(f.h % 24).padStart(2, '0')}
                 </span>
+                <span className="text-[10px] leading-tight font-semibold text-green-600 h-3.5 font-tabular">
+                  {f.entran > 0 ? `+${f.entran}` : ''}
+                </span>
+                <span className="text-[10px] leading-tight font-semibold text-red-500 h-3.5 font-tabular">
+                  {f.salen > 0 ? `−${f.salen}` : ''}
+                </span>
+                {cajas !== null && (
+                  <span
+                    className={`text-[10px] leading-tight font-semibold h-3.5 font-tabular ${cajas - f.total > 5 ? 'text-orange-500' : 'text-slate-400'}`}
+                  >
+                    {Math.max(0, cajas - f.total)}
+                  </span>
+                )}
               </div>
             );
           })}
@@ -730,9 +772,9 @@ function LineaDelDia({ personas, ahora }: { personas: Persona[]; ahora: number |
             />
           </div>
           <p className="mt-1.5 text-xs font-semibold text-foreground">
-            {avance !== null && avance < 0
+            {ahora !== null && ahora < primeraEntrada
               ? `Son las ${horaTxt}: todavía no entra nadie`
-              : avance !== null && avance > 1
+              : ahora !== null && ahora >= ultimaSalida
                 ? `Son las ${horaTxt}: ya terminaron todos los turnos de hoy`
                 : `Son las ${horaTxt} · faltan ${faltanTxt}para que salga la última persona`}
           </p>

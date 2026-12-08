@@ -16,6 +16,7 @@ import MultiSelect from '@/components/ui/MultiSelect';
 import { useCargoOptions } from '@/hooks/useCargoOptions';
 import CoberturaLugares from './CoberturaLugares';
 import EquipoDelDia from './EquipoDelDia';
+import { type Tramo, tramoDe, estaALas, entraEnHora, saleEnHora, horasDelDia } from '@/lib/porHora';
 
 const MULTI_LABEL =
   'block text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1.5';
@@ -37,10 +38,6 @@ const MONTH_NAMES = [
   'Diciembre',
 ];
 const DAY_NAMES = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
-const HOUR_SLOTS: string[] = Array.from(
-  { length: 24 },
-  (_, i) => `${String(i).padStart(2, '0')}:00`
-);
 
 interface HourlySummary {
   hour: string;
@@ -202,30 +199,33 @@ export default function DashboardContent() {
     const monthLabel = `${MONTH_NAMES[selectedMonth]} ${selectedYear}`;
     const monthKey = monthLabelToKey(monthLabel);
     const monthSched = scheduleData[monthKey] || {};
-    const slotHour = (time: string) => parseInt(time.split(':')[0], 10);
-    return HOUR_SLOTS.map((hour) => {
-      const slotH = slotHour(hour);
-      let entering = 0,
-        exiting = 0,
-        active = 0;
-      filteredWorkers.forEach((w) => {
-        const shiftCode = (monthSched[w.id] || [])[dayIndex];
-        if (!shiftCode || shiftCode === 'DESC') return;
-        const shift = shifts[shiftCode];
-        if (!shift) return;
-        const startH = slotHour(shift.start);
-        const endH = slotHour(shift.end);
-        if (startH === slotH) entering++;
-        if (endH === slotH) exiting++;
-        if (startH <= slotH && endH > slotH) active++;
-      });
+    const monthSpecial = specialDays[monthKey] || {};
+    // Misma regla que «Cuántas hay a cada hora» (src/lib/porHora.ts)
+    const tramos: Tramo[] = [];
+    filteredWorkers.forEach((w) => {
+      if (monthSpecial[w.id]?.[dayIndex]) return;
+      const shiftCode = (monthSched[w.id] || [])[dayIndex];
+      if (!shiftCode || shiftCode === 'DESC') return;
+      const shift = shifts[shiftCode];
+      if (!shift) return;
+      tramos.push(tramoDe(shift.start, shift.end));
+    });
+    return horasDelDia(tramos).map((h) => {
+      const active = tramos.filter((t) => estaALas(t, h)).length;
       const vacantCajas = isCajeras ? Math.max(0, cajasCount - active) : 0;
-      return { hour, entering, exiting, active, vacantCajas };
-    }).filter((s) => s.entering > 0 || s.exiting > 0 || s.active > 0);
+      return {
+        hour: `${String(h % 24).padStart(2, '0')}:00`,
+        entering: tramos.filter((t) => entraEnHora(t, h)).length,
+        exiting: tramos.filter((t) => saleEnHora(t, h)).length,
+        active,
+        vacantCajas,
+      };
+    });
   }, [
     filteredWorkers,
     shifts,
     scheduleData,
+    specialDays,
     dayIndex,
     selectedMonth,
     selectedYear,
@@ -302,11 +302,6 @@ export default function DashboardContent() {
           <span className="font-semibold text-foreground text-xs">{selectedDateLabel}</span>
         </div>
       </div>
-
-      {/* Quién trabaja hoy y los próximos días */}
-      {!loading && (
-        <EquipoDelDia workers={filteredWorkers} variasSucursales={sucursalList.length > 1} />
-      )}
 
       {/* Birthday alerts */}
       {birthdayWorkers.length > 0 && (
@@ -498,85 +493,6 @@ export default function DashboardContent() {
           ))}
         </div>
 
-        {/* Personas por hora: gráfico de barras compacto */}
-        {hourlySummary.length > 0 ? (
-          (() => {
-            const maxActive = Math.max(1, ...hourlySummary.map((r) => r.active));
-            return (
-              <div
-                className="rounded-xl border border-border p-4"
-                style={{ boxShadow: 'var(--shadow-sm)' }}
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                  <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
-                    Personas por hora
-                  </p>
-                  <div className="flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
-                    <span className="flex items-center gap-1">
-                      <span className="w-2.5 h-2.5 rounded-sm bg-blue-500" /> Trabajando
-                    </span>
-                    <span className="text-green-600 font-semibold">+ entran</span>
-                    <span className="text-red-500 font-semibold">− salen</span>
-                    {isCajeras && (
-                      <span className="text-orange-500 font-semibold">cajas vacías</span>
-                    )}
-                  </div>
-                </div>
-                <div className="overflow-x-auto">
-                  <div
-                    className="grid gap-0.5 lg:gap-1 lg:min-w-[560px]"
-                    style={{
-                      gridTemplateColumns: `repeat(${hourlySummary.length}, minmax(0, 1fr))`,
-                    }}
-                  >
-                    {hourlySummary.map((row) => (
-                      <div
-                        key={row.hour}
-                        className="flex flex-col items-center"
-                        title={`${row.hour}: ${row.active} trabajando, ${row.entering} entran, ${row.exiting} salen${isCajeras ? `, ${row.vacantCajas} cajas vacías` : ''}`}
-                      >
-                        <span className="text-xs font-bold text-blue-700 font-tabular">
-                          {row.active}
-                        </span>
-                        <div className="w-full h-28 flex items-end justify-center">
-                          <div
-                            className="w-full max-w-[28px] rounded-t-md bg-blue-500"
-                            style={{
-                              height: `${Math.max(4, (row.active / maxActive) * 100)}%`,
-                              opacity: row.active === 0 ? 0.25 : 1,
-                            }}
-                          />
-                        </div>
-                        <span className="mt-1 text-[11px] font-semibold text-foreground font-tabular">
-                          {row.hour.slice(0, 2)}
-                        </span>
-                        <span className="text-[10px] leading-tight font-semibold text-green-600 h-3.5">
-                          {row.entering > 0 ? `+${row.entering}` : ''}
-                        </span>
-                        <span className="text-[10px] leading-tight font-semibold text-red-500 h-3.5">
-                          {row.exiting > 0 ? `−${row.exiting}` : ''}
-                        </span>
-                        {isCajeras && (
-                          <span
-                            className={`text-[10px] leading-tight font-semibold h-3.5 ${row.vacantCajas > 5 ? 'text-orange-500' : 'text-slate-400'}`}
-                          >
-                            {row.vacantCajas}
-                          </span>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            );
-          })()
-        ) : (
-          <div className="text-center py-10 text-muted-foreground text-sm rounded-xl border border-dashed border-border">
-            <Calendar size={28} className="mx-auto mb-2 text-muted-foreground/40" />
-            No hay turnos asignados para esta fecha y sucursal.
-          </div>
-        )}
-
         {lugarTablas.map((t) => (
           <CoberturaLugares
             key={`${t.tipo}-${t.sucursal}`}
@@ -590,6 +506,16 @@ export default function DashboardContent() {
           />
         ))}
       </div>
+      {/* Quién trabaja hoy y los próximos días */}
+      {!loading && (
+        <div className="mt-6">
+          <EquipoDelDia
+            workers={filteredWorkers}
+            variasSucursales={sucursalList.length > 1}
+            cajas={isCajeras ? cajasCount : null}
+          />
+        </div>
+      )}
     </div>
   );
 }
