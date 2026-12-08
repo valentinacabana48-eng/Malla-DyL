@@ -493,90 +493,6 @@ export default function DashboardContent() {
           ))}
         </div>
 
-        {/* Personas por hora: gráfico de barras compacto */}
-        {hourlySummary.length > 0 ? (
-          (() => {
-            const maxActive = Math.max(1, ...hourlySummary.map((r) => r.active));
-            return (
-              <div
-                className="rounded-xl border border-border p-4"
-                style={{ boxShadow: 'var(--shadow-sm)' }}
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                  <div>
-                    <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
-                      Cuántas hay a cada hora
-                    </p>
-                    <p className="text-[11px] text-muted-foreground mt-0.5 normal-case">
-                      El número es cuántas están trabajando a esa hora en punto
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
-                    <span className="flex items-center gap-1">
-                      <span className="w-2.5 h-2.5 rounded-sm bg-blue-500" /> Trabajando
-                    </span>
-                    <span className="text-green-600 font-semibold">+ entran</span>
-                    <span className="text-red-500 font-semibold">− salen</span>
-                    {isCajeras && (
-                      <span className="text-orange-500 font-semibold">cajas vacías</span>
-                    )}
-                  </div>
-                </div>
-                <div className="overflow-x-auto">
-                  <div
-                    className="grid gap-0.5 lg:gap-1 lg:min-w-[560px]"
-                    style={{
-                      gridTemplateColumns: `repeat(${hourlySummary.length}, minmax(0, 1fr))`,
-                    }}
-                  >
-                    {hourlySummary.map((row) => (
-                      <div
-                        key={row.hour}
-                        className="flex flex-col items-center"
-                        title={`${row.hour}: ${row.active} trabajando, ${row.entering} entran, ${row.exiting} salen${isCajeras ? `, ${row.vacantCajas} cajas vacías` : ''}`}
-                      >
-                        <span className="text-xs font-bold text-blue-700 font-tabular">
-                          {row.active}
-                        </span>
-                        <div className="w-full h-28 flex items-end justify-center">
-                          <div
-                            className="w-full max-w-[28px] rounded-t-md bg-blue-500"
-                            style={{
-                              height: `${Math.max(4, (row.active / maxActive) * 100)}%`,
-                              opacity: row.active === 0 ? 0.25 : 1,
-                            }}
-                          />
-                        </div>
-                        <span className="mt-1 text-[11px] font-semibold text-foreground font-tabular">
-                          {row.hour.slice(0, 2)}
-                        </span>
-                        <span className="text-[10px] leading-tight font-semibold text-green-600 h-3.5">
-                          {row.entering > 0 ? `+${row.entering}` : ''}
-                        </span>
-                        <span className="text-[10px] leading-tight font-semibold text-red-500 h-3.5">
-                          {row.exiting > 0 ? `−${row.exiting}` : ''}
-                        </span>
-                        {isCajeras && (
-                          <span
-                            className={`text-[10px] leading-tight font-semibold h-3.5 ${row.vacantCajas > 5 ? 'text-orange-500' : 'text-slate-400'}`}
-                          >
-                            {row.vacantCajas}
-                          </span>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            );
-          })()
-        ) : (
-          <div className="text-center py-10 text-muted-foreground text-sm rounded-xl border border-dashed border-border">
-            <Calendar size={28} className="mx-auto mb-2 text-muted-foreground/40" />
-            No hay turnos asignados para esta fecha y sucursal.
-          </div>
-        )}
-
         {lugarTablas.map((t) => (
           <CoberturaLugares
             key={`${t.tipo}-${t.sucursal}`}
@@ -593,7 +509,11 @@ export default function DashboardContent() {
       {/* Quién trabaja hoy y los próximos días */}
       {!loading && (
         <div className="mt-6">
-          <EquipoDelDia workers={filteredWorkers} variasSucursales={sucursalList.length > 1} />
+          <EquipoDelDia
+            workers={filteredWorkers}
+            variasSucursales={sucursalList.length > 1}
+            cajas={isCajeras ? cajasCount : null}
+          />
         </div>
       )}
     </div>

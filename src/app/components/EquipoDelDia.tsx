@@ -109,11 +109,14 @@ interface Ausente {
 export default function EquipoDelDia({
   workers,
   variasSucursales,
+  cajas,
 }: {
   /** Gente que se muestra (ya filtrada por sucursal, área y cargo) */
   workers: Worker[];
   /** Si hay más de una sucursal, se muestra la sucursal junto al nombre */
   variasSucursales: boolean;
+  /** Cajas de la sucursal, solo mirando a las cajeras (para «cajas vacías»); null = no se muestra */
+  cajas: number | null;
 }) {
   const {
     scheduleData,
@@ -303,7 +306,7 @@ export default function EquipoDelDia({
       {workers.length > 0 && dia.trabajan.length > 0 && (
         <>
           <ResumenGrupos personas={dia.trabajan} filtro={filtro} onFiltro={setFiltro} />
-          <LineaDelDia personas={dia.trabajan} ahora={esHoy ? ahora.minuto : null} />
+          <LineaDelDia personas={dia.trabajan} ahora={esHoy ? ahora.minuto : null} cajas={cajas} />
           {filtro && (
             <div className="flex flex-wrap items-center gap-2 mb-4 rounded-xl border border-border bg-muted/40 px-3 py-2 text-sm">
               <span className="text-foreground">
@@ -618,7 +621,15 @@ function ResumenGrupos({
 }
 
 /** Línea del día: cuántas personas hay en cada hora */
-function LineaDelDia({ personas, ahora }: { personas: Persona[]; ahora: number | null }) {
+function LineaDelDia({
+  personas,
+  ahora,
+  cajas,
+}: {
+  personas: Persona[];
+  ahora: number | null;
+  cajas: number | null;
+}) {
   // Misma regla que el resumen del día (src/lib/porHora.ts)
   const tramos = personas.map((p) => ({ ...tramoDe(p.shift.start, p.shift.end), grupo: p.grupo }));
   const horas = horasDelDia(tramos);
@@ -674,14 +685,19 @@ function LineaDelDia({ personas, ahora }: { personas: Persona[]; ahora: number |
           ))}
           <span className="text-green-600 font-semibold">+ entran</span>
           <span className="text-red-500 font-semibold">− salen</span>
+          {cajas !== null && <span className="text-orange-500 font-semibold">cajas vacías</span>}
         </div>
       </div>
       <div className="relative pt-5">
         {enRango && (
           // Línea de «ahora»: se mueve sola cada minuto
           <div
-            className="absolute top-0 bottom-[46px] z-10 pointer-events-none flex flex-col items-center"
-            style={{ left: `${avance! * 100}%`, transform: 'translateX(-50%)' }}
+            className="absolute top-0 z-10 pointer-events-none flex flex-col items-center"
+            style={{
+              left: `${avance! * 100}%`,
+              transform: 'translateX(-50%)',
+              bottom: cajas !== null ? 60 : 46,
+            }}
           >
             <span className="rounded-full bg-red-500 text-white text-[10px] font-bold px-1.5 py-0.5 leading-none shadow-sm whitespace-nowrap">
               Ahora {horaTxt}
@@ -734,6 +750,13 @@ function LineaDelDia({ personas, ahora }: { personas: Persona[]; ahora: number |
                 <span className="text-[10px] leading-tight font-semibold text-red-500 h-3.5 font-tabular">
                   {f.salen > 0 ? `−${f.salen}` : ''}
                 </span>
+                {cajas !== null && (
+                  <span
+                    className={`text-[10px] leading-tight font-semibold h-3.5 font-tabular ${cajas - f.total > 5 ? 'text-orange-500' : 'text-slate-400'}`}
+                  >
+                    {Math.max(0, cajas - f.total)}
+                  </span>
+                )}
               </div>
             );
           })}
