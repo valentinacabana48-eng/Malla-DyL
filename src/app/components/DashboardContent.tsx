@@ -16,6 +16,7 @@ import MultiSelect from '@/components/ui/MultiSelect';
 import { useCargoOptions } from '@/hooks/useCargoOptions';
 import CoberturaLugares from './CoberturaLugares';
 import EquipoDelDia from './EquipoDelDia';
+import { type Tramo, tramoDe, estaALas, entraEnHora, saleEnHora, horasDelDia } from '@/lib/porHora';
 
 const MULTI_LABEL =
   'block text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1.5';
@@ -37,10 +38,6 @@ const MONTH_NAMES = [
   'Diciembre',
 ];
 const DAY_NAMES = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
-const HOUR_SLOTS: string[] = Array.from(
-  { length: 24 },
-  (_, i) => `${String(i).padStart(2, '0')}:00`
-);
 
 interface HourlySummary {
   hour: string;
@@ -202,30 +199,33 @@ export default function DashboardContent() {
     const monthLabel = `${MONTH_NAMES[selectedMonth]} ${selectedYear}`;
     const monthKey = monthLabelToKey(monthLabel);
     const monthSched = scheduleData[monthKey] || {};
-    const slotHour = (time: string) => parseInt(time.split(':')[0], 10);
-    return HOUR_SLOTS.map((hour) => {
-      const slotH = slotHour(hour);
-      let entering = 0,
-        exiting = 0,
-        active = 0;
-      filteredWorkers.forEach((w) => {
-        const shiftCode = (monthSched[w.id] || [])[dayIndex];
-        if (!shiftCode || shiftCode === 'DESC') return;
-        const shift = shifts[shiftCode];
-        if (!shift) return;
-        const startH = slotHour(shift.start);
-        const endH = slotHour(shift.end);
-        if (startH === slotH) entering++;
-        if (endH === slotH) exiting++;
-        if (startH <= slotH && endH > slotH) active++;
-      });
+    const monthSpecial = specialDays[monthKey] || {};
+    // Misma regla que «Cuántas hay a cada hora» (src/lib/porHora.ts)
+    const tramos: Tramo[] = [];
+    filteredWorkers.forEach((w) => {
+      if (monthSpecial[w.id]?.[dayIndex]) return;
+      const shiftCode = (monthSched[w.id] || [])[dayIndex];
+      if (!shiftCode || shiftCode === 'DESC') return;
+      const shift = shifts[shiftCode];
+      if (!shift) return;
+      tramos.push(tramoDe(shift.start, shift.end));
+    });
+    return horasDelDia(tramos).map((h) => {
+      const active = tramos.filter((t) => estaALas(t, h)).length;
       const vacantCajas = isCajeras ? Math.max(0, cajasCount - active) : 0;
-      return { hour, entering, exiting, active, vacantCajas };
-    }).filter((s) => s.entering > 0 || s.exiting > 0 || s.active > 0);
+      return {
+        hour: `${String(h % 24).padStart(2, '0')}:00`,
+        entering: tramos.filter((t) => entraEnHora(t, h)).length,
+        exiting: tramos.filter((t) => saleEnHora(t, h)).length,
+        active,
+        vacantCajas,
+      };
+    });
   }, [
     filteredWorkers,
     shifts,
     scheduleData,
+    specialDays,
     dayIndex,
     selectedMonth,
     selectedYear,
@@ -302,11 +302,6 @@ export default function DashboardContent() {
           <span className="font-semibold text-foreground text-xs">{selectedDateLabel}</span>
         </div>
       </div>
-
-      {/* Quién trabaja hoy y los próximos días */}
-      {!loading && (
-        <EquipoDelDia workers={filteredWorkers} variasSucursales={sucursalList.length > 1} />
-      )}
 
       {/* Birthday alerts */}
       {birthdayWorkers.length > 0 && (
@@ -508,9 +503,14 @@ export default function DashboardContent() {
                 style={{ boxShadow: 'var(--shadow-sm)' }}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                  <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
-                    Personas por hora
-                  </p>
+                  <div>
+                    <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
+                      Cuántas hay a cada hora
+                    </p>
+                    <p className="text-[11px] text-muted-foreground mt-0.5 normal-case">
+                      El número es cuántas están trabajando a esa hora en punto
+                    </p>
+                  </div>
                   <div className="flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
                     <span className="flex items-center gap-1">
                       <span className="w-2.5 h-2.5 rounded-sm bg-blue-500" /> Trabajando
@@ -590,6 +590,12 @@ export default function DashboardContent() {
           />
         ))}
       </div>
+      {/* Quién trabaja hoy y los próximos días */}
+      {!loading && (
+        <div className="mt-6">
+          <EquipoDelDia workers={filteredWorkers} variasSucursales={sucursalList.length > 1} />
+        </div>
+      )}
     </div>
   );
 }
