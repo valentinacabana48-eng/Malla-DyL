@@ -530,14 +530,16 @@ export default function SolicitudesContent() {
                 </p>
               </div>
               {!loadingHist && historial.length > 0 && (
-                <div className="grid grid-cols-5 gap-1.5">
-                  {FILTROS.map(([key, label]) => (
+                <div className="grid grid-cols-6 sm:grid-cols-5 gap-2 sm:gap-1.5">
+                  {FILTROS.map(([key, label], i) => (
                     <button
                       key={key}
                       type="button"
                       onClick={() => setFiltro(key)}
                       aria-pressed={filtro === key}
-                      className={`flex flex-col items-center rounded-xl border px-0.5 py-1.5 min-w-0 ${
+                      className={`flex flex-col items-center rounded-xl border px-2 py-2 sm:px-0.5 sm:py-1.5 min-w-0 sm:col-span-1 ${
+                        i < 3 ? 'col-span-2' : 'col-span-3'
+                      } ${
                         filtro === key
                           ? 'border-secondary ring-1 ring-secondary bg-muted/40'
                           : 'border-border hover:bg-muted/40'
@@ -546,7 +548,7 @@ export default function SolicitudesContent() {
                       <span className="text-lg font-bold leading-tight tabular-nums">
                         {conteo(key)}
                       </span>
-                      <span className="text-[10px] sm:text-[11px] font-semibold leading-tight">
+                      <span className="text-xs sm:text-[11px] font-semibold leading-tight">
                         {label}
                       </span>
                     </button>
