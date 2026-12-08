@@ -546,7 +546,7 @@ export default function SolicitudesContent() {
                       <span className="text-lg font-bold leading-tight tabular-nums">
                         {conteo(key)}
                       </span>
-                      <span className="text-[10px] sm:text-[11px] font-semibold leading-tight">
+                      <span className="text-[8.5px] min-[380px]:text-[9.5px] sm:text-[11px] font-semibold leading-tight tracking-tight whitespace-nowrap">
                         {label}
                       </span>
                     </button>
