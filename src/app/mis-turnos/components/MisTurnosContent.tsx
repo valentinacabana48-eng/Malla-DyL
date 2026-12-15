@@ -515,7 +515,7 @@ function TodayHero({
     >
       {navidad ? (
         // Ofertín navideño saludando desde la tarjeta de hoy
-        <OfertinNavidad className="absolute z-10 right-1.5 bottom-1 w-[60px] lg:w-[84px] pointer-events-none" />
+        <OfertinNavidad className="absolute z-10 right-1.5 bottom-1 w-[80px] lg:w-[100px] pointer-events-none" />
       ) : (
         <>
           {/* Calendario decorativo a la derecha */}
@@ -546,7 +546,9 @@ function TodayHero({
             <span className="mx-2">–</span>
             {d.e}
           </p>
-          <p className="relative mt-2 flex items-center gap-1.5 text-[13px] font-medium text-slate-700">
+          <p
+            className={`relative mt-2 flex items-center gap-1.5 text-[13px] font-medium text-slate-700 ${navidad ? 'pr-[74px] lg:pr-[92px]' : ''}`}
+          >
             <Clock size={16} className="shrink-0" aria-hidden="true" />
             {fmtHoras(horas)} h de trabajo
             {d.col ? ` • Colación: ${d.col} min` : ''}
@@ -559,7 +561,9 @@ function TodayHero({
         </p>
       )}
       {manana && (
-        <p className="relative mt-2 pt-2 border-t border-slate-200/70 flex items-center gap-2 text-[13px] text-slate-600">
+        <p
+          className={`relative mt-2 pt-2 border-t border-slate-200/70 flex items-center gap-2 text-[13px] text-slate-600 ${navidad ? 'pr-[74px] lg:pr-[92px]' : ''}`}
+        >
           {(() => {
             const MIcon = HERO_STYLE[heroKind(manana.d)].Icon;
             return <MIcon size={15} className="text-slate-400 shrink-0" aria-hidden="true" />;
