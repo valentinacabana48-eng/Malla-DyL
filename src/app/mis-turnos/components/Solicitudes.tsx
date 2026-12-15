@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { getPublicSupabase } from '@/lib/supabase/publicClient';
 import { EVENTO_CAMBIO } from '@/lib/misTurnosVivo';
+import { Adorno, useTema } from './DecoracionNavidad';
 
 // Solicitudes de la trabajadora: pedir un día libre o un cambio de turno, y ver cómo van.
 // El día libre es de dos tipos: «libre» (para la malla del mes siguiente) o «permiso»
@@ -205,6 +206,7 @@ export default function Solicitudes({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [sent, setSent] = useState('');
+  const navidad = useTema() === 'navidad';
   // Por defecto se ven solo las pendientes; «Ver todas» muestra también las respondidas
   const [verTodas, setVerTodas] = useState(false);
   const mes = nextMonth();
@@ -492,7 +494,15 @@ export default function Solicitudes({
       id="solicitudes"
       className="scroll-mt-3 bg-white shadow-[0_8px_24px_-10px_rgba(30,64,175,0.25)] rounded-3xl overflow-hidden"
     >
-      <div className="bg-violet-50 px-4 py-3 flex items-center justify-between gap-2">
+      <div
+        className={`relative bg-violet-50 px-4 py-3 flex items-center justify-between gap-2 ${navidad ? 'pr-20' : ''}`}
+      >
+        {navidad && (
+          <>
+            <Adorno nombre="esfera-roja" className="top-0 right-[18px] w-[22px]" />
+            <Adorno nombre="esfera-dorada" className="-top-2 right-[48px] w-[20px]" />
+          </>
+        )}
         <span className="flex items-center gap-2.5 text-[17px] font-bold text-slate-900">
           <span className="w-9 h-9 rounded-lg bg-blue-700 text-white flex items-center justify-center">
             <ClipboardCheck size={20} aria-hidden="true" />

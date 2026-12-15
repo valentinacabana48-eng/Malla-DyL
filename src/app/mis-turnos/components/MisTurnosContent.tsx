@@ -35,8 +35,10 @@ import {
   FondoNavidad,
   EsquinaNavidad,
   GorroPascuero,
+  OfertinNavidad,
   adornoDia,
   useTema,
+  Adorno,
 } from './DecoracionNavidad';
 import { apagarAvisosAlSalir, useMisTurnosEnVivo } from '@/lib/misTurnosVivo';
 
@@ -504,21 +506,29 @@ function TodayHero({
   manana?: { label: string; d: PublishedDay | null | undefined };
 }) {
   const k = heroKind(d);
+  const navidad = useTema() === 'navidad';
   const turno = d?.s && d?.e && !d.esp;
   const horas = dayHours(d);
   return (
     <div className="relative overflow-hidden rounded-3xl bg-white border border-white shadow-[0_12px_30px_-12px_rgba(30,64,175,0.35)] px-5 py-4">
-      {/* Calendario decorativo a la derecha */}
-      <span
-        className="absolute -right-6 -bottom-8 w-36 h-36 rounded-full bg-gradient-to-br from-blue-100 to-sky-50"
-        aria-hidden="true"
-      />
-      <span className="absolute right-4 bottom-4 text-blue-500/80" aria-hidden="true">
-        <CalendarDays size={56} strokeWidth={1.6} />
-        <span className="absolute -right-1.5 -bottom-1.5 w-7 h-7 rounded-full bg-blue-700 text-white flex items-center justify-center ring-2 ring-white">
-          <Clock size={15} strokeWidth={2.4} />
-        </span>
-      </span>
+      {navidad ? (
+        // Ofertín navideño saludando desde la tarjeta de hoy
+        <OfertinNavidad className="absolute right-2 bottom-1.5 w-[86px] lg:w-[104px] pointer-events-none" />
+      ) : (
+        <>
+          {/* Calendario decorativo a la derecha */}
+          <span
+            className="absolute -right-6 -bottom-8 w-36 h-36 rounded-full bg-gradient-to-br from-blue-100 to-sky-50"
+            aria-hidden="true"
+          />
+          <span className="absolute right-4 bottom-4 text-blue-500/80" aria-hidden="true">
+            <CalendarDays size={56} strokeWidth={1.6} />
+            <span className="absolute -right-1.5 -bottom-1.5 w-7 h-7 rounded-full bg-blue-700 text-white flex items-center justify-center ring-2 ring-white">
+              <Clock size={15} strokeWidth={2.4} />
+            </span>
+          </span>
+        </>
+      )}
       <div className="relative flex items-center justify-between gap-2">
         <span className="flex items-center gap-2 min-w-0">
           <span className="shrink-0 rounded-full bg-blue-700 text-white text-[14px] font-bold px-3 py-0.5">
@@ -715,11 +725,17 @@ function MonthScreen({
                 [CalendarDays, 'text-blue-600', String(diasTrabajo), 'Días con turno'],
                 [Star, 'text-amber-400 fill-amber-400', String(diasLibres), 'Días libres'],
               ] as const
-            ).map(([Icono, color, valor, texto]) => (
+            ).map(([Icono, color, valor, texto], n) => (
               <div
                 key={texto}
-                className="bg-white rounded-2xl border border-white shadow-[0_8px_24px_-10px_rgba(30,64,175,0.25)] px-2 py-3 flex flex-col items-center text-center"
+                className="relative bg-white rounded-2xl border border-white shadow-[0_8px_24px_-10px_rgba(30,64,175,0.25)] px-2 py-3 flex flex-col items-center text-center"
               >
+                {navidad && (
+                  <Adorno
+                    nombre={['esfera-roja', 'esfera-dorada', 'copo-2'][n]}
+                    className={`-top-2 right-2.5 ${n === 2 ? 'top-1.5 w-[22px]' : 'w-[20px]'}`}
+                  />
+                )}
                 <Icono size={24} className={`mb-1 ${color}`} aria-hidden="true" />
                 <p className="text-[21px] font-extrabold leading-tight text-slate-900">{valor}</p>
                 <p className="text-[12px] leading-tight text-slate-600">{texto}</p>
@@ -761,10 +777,12 @@ function MonthScreen({
 
           <div
             id="calendario"
-            className="scroll-mt-3 bg-white rounded-3xl shadow-[0_8px_24px_-10px_rgba(30,64,175,0.25)] p-2 lg:p-3"
+            className="relative scroll-mt-3 bg-white rounded-3xl shadow-[0_8px_24px_-10px_rgba(30,64,175,0.25)] p-2 lg:p-3"
           >
             {/* «Mi Calendario» y el mes */}
-            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-2 pt-1.5 pb-2">
+            <div
+              className={`flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-2 pb-2 pt-1.5`}
+            >
               <div className="min-w-0">
                 <p className="flex items-center gap-2 text-[16px] lg:text-[17px] font-bold text-slate-900 whitespace-nowrap">
                   <CalendarDays size={22} className="text-blue-700 shrink-0" aria-hidden="true" />
@@ -866,6 +884,9 @@ function MonthScreen({
                             </span>
                           )}
 
+                          {navidad && isToday && (
+                            <GorroPascuero className="pointer-events-none absolute -top-3 -left-2 w-7 -rotate-[24deg]" />
+                          )}
                           {navidad && month === 12 && adornoDia(i + 1) && (
                             <Estrella className="absolute -top-1.5 -right-1 w-4 h-4" />
                           )}
@@ -1107,7 +1128,12 @@ function Shell({
                 vista === v ? 'text-blue-700' : 'text-slate-600'
               } active:text-blue-700`}
             >
-              <Icon size={22} aria-hidden="true" />
+              <span className="relative">
+                <Icon size={22} aria-hidden="true" />
+                {navidad && vista === v && (
+                  <GorroPascuero className="pointer-events-none absolute -top-[11px] -left-[9px] w-[24px] -rotate-[24deg]" />
+                )}
+              </span>
               {label}
             </button>
           ))}

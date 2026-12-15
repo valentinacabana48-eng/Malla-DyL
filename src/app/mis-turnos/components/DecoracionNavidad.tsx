@@ -19,6 +19,7 @@ const ESTILOS = `
 @keyframes dyl-nieve { from { transform: translate3d(0,-20px,0); } to { transform: translate3d(var(--deriva),var(--caida),0); } }
 @keyframes dyl-brillo { 0%,100% { opacity: 1; } 50% { opacity: .6; } }
 @keyframes dyl-titila { 0%,100% { opacity: .9; transform: scale(1); } 50% { opacity: .3; transform: scale(.7); } }
+@keyframes dyl-meneo { 0%,70%,100% { transform: rotate(0deg) translateY(0); } 76% { transform: rotate(-6deg) translateY(-3px); } 82% { transform: rotate(5deg) translateY(-3px); } 88% { transform: rotate(-3deg) translateY(0); } 94% { transform: rotate(2deg); } }
 @media (prefers-reduced-motion: reduce) { .dyl-anim { animation: none !important; } }
 `;
 
@@ -162,7 +163,7 @@ export function FondoNavidad() {
 const RUTA = '/assets/images/navidad';
 
 /** Imagen de adorno: no se puede tocar ni la leen los lectores de pantalla */
-function Adorno({
+export function Adorno({
   nombre,
   className = '',
   style,
@@ -214,6 +215,19 @@ export function EsquinaNavidad({ className = '' }: { className?: string }) {
   );
 }
 
+/** Ofertín con gorro navideño, saludando al final de la página */
+export function OfertinNavidad({ className = '' }: { className?: string }) {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={`${RUTA}/ofertin.webp`}
+      alt="Ofertín te desea felices fiestas"
+      draggable={false}
+      className={`select-none ${className}`}
+    />
+  );
+}
+
 /** Nieve al pie de la pantalla con una rama de pino (y un regalo en el ingreso) */
 export function EscenaNieve({
   className = '',
@@ -224,7 +238,7 @@ export function EscenaNieve({
 }) {
   return (
     <div
-      className={`pointer-events-none relative overflow-hidden w-full ${regalo ? 'h-[150px]' : 'h-[70px]'} ${className}`}
+      className={`pointer-events-none relative overflow-hidden w-full ${regalo ? 'h-[160px]' : 'h-[110px]'} ${className}`}
       aria-hidden="true"
     >
       {regalo ? (
@@ -236,15 +250,41 @@ export function EscenaNieve({
           />
           <Adorno nombre="regalo-dorado" className="bottom-3 left-8 w-[104px]" />
           <Adorno nombre="rama-esquina" className="bottom-0 left-[118px] w-[92px] rotate-[6deg]" />
-          <Adorno nombre="rama-esquina" className="-bottom-2 -right-4 w-[96px]" />
+          <Adorno nombre="ofertin" className="bottom-1 right-2 w-[118px]" />
           <Adorno nombre="copo-2" className="bottom-[70px] right-[32%] w-[34px] opacity-90" />
         </>
       ) : (
-        <Adorno
-          nombre="rama-esquina"
-          className="-bottom-6 -left-5 w-[84px] lg:w-[110px]"
-          style={{ transform: 'scaleX(-1)' }}
-        />
+        <>
+          <Estilos />
+          {/* Regalo que se mueve cada tanto, con esferas y brillos */}
+          <Adorno
+            nombre="regalo-dorado"
+            className="dyl-anim bottom-[16px] left-2 w-[66px] lg:w-[84px] origin-bottom"
+            style={{ animation: 'dyl-meneo 4s ease-in-out infinite' }}
+          />
+          <Adorno
+            nombre="esfera-roja"
+            className="bottom-[14px] left-[64px] w-[34px] lg:left-[82px] lg:w-[40px]"
+          />
+          <Adorno
+            nombre="esfera-dorada"
+            className="bottom-[16px] left-[94px] w-[28px] lg:left-[118px] lg:w-[34px]"
+          />
+          {[
+            ['left-[6px]', 'bottom-[78px]', 0],
+            ['left-[60px]', 'bottom-[86px]', 0.8],
+            ['left-[96px]', 'bottom-[60px]', 1.6],
+            ['left-[30px]', 'bottom-[96px]', 2.4],
+          ].map(([x, y, d]) => (
+            <span
+              key={`${x}${y}`}
+              className={`dyl-anim absolute ${x} ${y} w-4 h-4`}
+              style={{ animation: `dyl-titila 1.8s ease-in-out ${d}s infinite` }}
+            >
+              <Estrella className="w-full h-full" />
+            </span>
+          ))}
+        </>
       )}
       <svg
         className={`absolute bottom-0 inset-x-0 w-full ${regalo ? 'h-12' : 'h-9'}`}
