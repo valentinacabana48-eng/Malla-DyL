@@ -133,6 +133,14 @@ export function CieloNoche() {
       <Estilos />
       <span className="absolute inset-0 bg-[linear-gradient(165deg,#0a1d5c_0%,#13388f_50%,#1d55b9_100%)]" />
       <Bokeh copos={[{ x: '90%', y: '62%', tam: 24, op: 0.85 }]} />
+      <Destellos
+        puntos={[
+          ['22%', '70%', 14, 0],
+          ['48%', '82%', 10, 1.2],
+          ['64%', '58%', 12, 0.6],
+          ['6%', '40%', 10, 2],
+        ]}
+      />
       <Nieve cantidad={18} />
     </span>
   );
@@ -153,8 +161,49 @@ export function FondoNavidad() {
           { x: '74%', y: '86%', tam: 30, op: 0.7 },
         ]}
       />
+      <Destellos
+        puntos={[
+          ['16%', '18%', 16, 0],
+          ['84%', '34%', 14, 0.9],
+          ['10%', '52%', 12, 1.8],
+          ['92%', '58%', 16, 0.4],
+          ['6%', '72%', 14, 1.3],
+          ['90%', '80%', 12, 2.2],
+          ['40%', '8%', 10, 1.6],
+        ]}
+      />
       <Nieve cantidad={34} caida="110vh" />
     </div>
+  );
+}
+
+/** Destellos de luz de cuatro puntas que titilan */
+export function Destellos({ puntos }: { puntos: [string, string, number, number][] }) {
+  return (
+    <>
+      {puntos.map(([x, y, tam, d]) => (
+        <span
+          key={`${x}${y}`}
+          className="dyl-anim absolute"
+          style={{
+            left: x,
+            top: y,
+            width: tam,
+            height: tam,
+            filter:
+              'drop-shadow(0 0 4px rgba(255,255,255,.9)) drop-shadow(0 0 10px rgba(191,219,254,.8))',
+            animation: `dyl-titila 2.6s ease-in-out ${d}s infinite`,
+          }}
+        >
+          <svg viewBox="0 0 20 20" className="w-full h-full">
+            <path
+              d="M10 0 C10.8 6.5 13.5 9.2 20 10 C13.5 10.8 10.8 13.5 10 20 C9.2 13.5 6.5 10.8 0 10 C6.5 9.2 9.2 6.5 10 0 Z"
+              fill="#ffffff"
+            />
+          </svg>
+        </span>
+      ))}
+    </>
   );
 }
 
@@ -181,6 +230,27 @@ export function Adorno({
       draggable={false}
       className={`pointer-events-none select-none absolute max-w-none ${className}`}
       style={style}
+    />
+  );
+}
+
+/** Montes de nieve con sombra y brillo, pegados abajo */
+export function MontesNieve({
+  className = '',
+  fondo = false,
+}: {
+  className?: string;
+  /** Se funde con el fondo claro de la página */
+  fondo?: boolean;
+}) {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={`${RUTA}/${fondo ? 'nieve-montes-fondo' : 'nieve-montes'}.webp`}
+      alt=""
+      aria-hidden="true"
+      draggable={false}
+      className={`pointer-events-none select-none absolute bottom-0 inset-x-0 w-full object-cover object-top ${className}`}
     />
   );
 }
@@ -241,6 +311,8 @@ export function EscenaNieve({
       className={`pointer-events-none relative overflow-hidden w-full ${regalo ? 'h-[160px]' : 'h-[80px]'} ${className}`}
       aria-hidden="true"
     >
+      {/* Montes de nieve con volumen */}
+      <MontesNieve className={regalo ? 'h-[96px]' : 'h-[46px] lg:h-[64px]'} />
       {regalo ? (
         <>
           <Adorno
@@ -286,14 +358,6 @@ export function EscenaNieve({
           ))}
         </>
       )}
-      <svg
-        className={`absolute bottom-0 inset-x-0 w-full ${regalo ? 'h-12' : 'h-9'}`}
-        viewBox="0 0 400 64"
-        preserveAspectRatio="none"
-      >
-        <path d="M0 30 C 70 10, 140 26, 210 18 S 330 0, 400 16 L400 64 L0 64 Z" fill="#dbe7f6" />
-        <path d="M0 40 C 90 20, 170 44, 250 28 S 360 20, 400 32 L400 64 L0 64 Z" fill="#ffffff" />
-      </svg>
     </div>
   );
 }
