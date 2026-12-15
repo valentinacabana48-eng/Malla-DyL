@@ -16,143 +16,127 @@ function azar(n: number) {
 }
 
 const ESTILOS = `
-@keyframes dyl-nieve { from { transform: translate3d(0,-12px,0); } to { transform: translate3d(var(--deriva),var(--caida),0); } }
-@keyframes dyl-brillo { 0%,100% { opacity: 1; } 50% { opacity: .45; } }
-@media (prefers-reduced-motion: reduce) { .dyl-copo, .dyl-ampolleta { animation: none !important; } }
+@keyframes dyl-nieve { from { transform: translate3d(0,-14px,0) rotate(0deg); } to { transform: translate3d(var(--deriva),var(--caida),0) rotate(120deg); } }
+@keyframes dyl-vaiven { 0%,100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+@media (prefers-reduced-motion: reduce) { .dyl-copo, .dyl-esfera { animation: none !important; } }
 `;
 
-/** Copos de nieve cayendo (no se pueden tocar: pasan por detrás de los clics) */
-export function Nieve({ cantidad = 26, caida = '260px' }: { cantidad?: number; caida?: string }) {
+/** Copo de nieve fino de seis puntas */
+function Copo({ tam }: { tam: number }) {
+  return (
+    <svg viewBox="-10 -10 20 20" width={tam} height={tam}>
+      <g stroke="#fff" strokeWidth="1.3" strokeLinecap="round">
+        {[0, 60, 120].map((g) => (
+          <line key={g} x1="0" y1="-9" x2="0" y2="9" transform={`rotate(${g})`} />
+        ))}
+        {[0, 60, 120, 180, 240, 300].map((g) => (
+          <path key={g} d="M-2.6 -6.2 L0 -4 L2.6 -6.2" fill="none" transform={`rotate(${g})`} />
+        ))}
+      </g>
+    </svg>
+  );
+}
+
+/** Copos de nieve cayendo, pocos y suaves (no se pueden tocar: pasan por detrás de los clics) */
+export function Nieve({ cantidad = 14, caida = '260px' }: { cantidad?: number; caida?: string }) {
   return (
     <span className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
       <style>{ESTILOS}</style>
-      {Array.from({ length: cantidad }, (_, i) => {
-        const tam = 3 + Math.round(azar(i + 1) * 5);
-        return (
-          <span
-            key={i}
-            className="dyl-copo absolute rounded-full bg-white"
-            style={
-              {
-                left: `${Math.round(azar(i + 7) * 100)}%`,
-                top: `${Math.round(azar(i + 3) * 80) - 10}%`,
-                width: tam,
-                height: tam,
-                opacity: 0.35 + azar(i + 11) * 0.5,
-                '--caida': caida,
-                '--deriva': `${Math.round((azar(i + 5) - 0.5) * 40)}px`,
-                animation: `dyl-nieve ${6 + azar(i + 13) * 6}s linear ${-azar(i + 17) * 10}s infinite`,
-              } as React.CSSProperties
-            }
-          />
-        );
-      })}
+      {Array.from({ length: cantidad }, (_, i) => (
+        <span
+          key={i}
+          className="dyl-copo absolute"
+          style={
+            {
+              left: `${Math.round(azar(i + 7) * 100)}%`,
+              top: `${Math.round(azar(i + 3) * 80) - 10}%`,
+              opacity: 0.25 + azar(i + 11) * 0.35,
+              '--caida': caida,
+              '--deriva': `${Math.round((azar(i + 5) - 0.5) * 40)}px`,
+              animation: `dyl-nieve ${10 + azar(i + 13) * 8}s linear ${-azar(i + 17) * 14}s infinite`,
+            } as React.CSSProperties
+          }
+        >
+          <Copo tam={7 + Math.round(azar(i + 1) * 7)} />
+        </span>
+      ))}
     </span>
   );
 }
 
-const COLORES = ['#ef4444', '#facc15', '#22c55e', '#38bdf8', '#f97316'];
-
-/** Guirnalda de luces de colores colgando arriba */
-export function Guirnalda({ luces = 18 }: { luces?: number }) {
+/** Esferas colgando de hilos finos, en la esquina derecha del encabezado */
+export function Esferas({ className = '' }: { className?: string }) {
+  const esferas = [
+    { x: 18, largo: 34, r: 9, color: '#dc2626', brillo: '#fca5a5' },
+    { x: 46, largo: 58, r: 11, color: '#f5c542', brillo: '#fef3c7' },
+    { x: 74, largo: 24, r: 7, color: '#ffffff', brillo: '#ffffff' },
+  ];
   return (
-    <span className="pointer-events-none absolute top-0 inset-x-0 h-7" aria-hidden="true">
+    <svg viewBox="0 0 92 80" className={className} aria-hidden="true">
       <style>{ESTILOS}</style>
-      <svg
-        className="absolute inset-0 w-full h-full"
-        viewBox="0 0 100 28"
-        preserveAspectRatio="none"
-      >
-        <path
-          d={Array.from({ length: luces }, (_, i) => {
-            const x0 = (i / luces) * 100;
-            const x1 = ((i + 1) / luces) * 100;
-            return `${i === 0 ? 'M0 4' : ''} Q${(x0 + x1) / 2} 20 ${x1} 4`;
-          }).join(' ')}
-          fill="none"
-          stroke="rgba(15,23,42,0.55)"
-          strokeWidth="1.2"
-          vectorEffect="non-scaling-stroke"
-        />
-      </svg>
-      {Array.from({ length: luces }, (_, i) => {
-        const color = COLORES[i % COLORES.length];
-        return (
-          <span
-            key={i}
-            className="dyl-ampolleta absolute w-[9px] h-[13px] rounded-b-full rounded-t-[40%]"
-            style={{
-              left: `calc(${((i + 0.5) / luces) * 100}% - 4.5px)`,
-              top: 11,
-              background: color,
-              boxShadow: `0 0 8px 2px ${color}99`,
-              animation: `dyl-brillo ${1.6 + (i % 3) * 0.5}s ease-in-out ${(i % 4) * 0.35}s infinite`,
-            }}
-          >
-            <span className="absolute -top-[3px] left-[2px] w-[5px] h-[4px] rounded-sm bg-slate-500" />
-          </span>
-        );
-      })}
-    </span>
-  );
-}
-
-/** Gorro de Viejito Pascuero para poner sobre el logo */
-export function GorroPascuero({ className = '' }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 64 48" className={className} aria-hidden="true">
-      <path d="M8 38 C 14 14, 34 2, 52 10 C 46 16, 46 26, 50 34 Z" fill="#dc2626" />
-      <path d="M52 10 C 56 14, 58 22, 54 30" fill="none" stroke="#b91c1c" strokeWidth="3" />
-      <circle cx="54" cy="32" r="6" fill="#fff" />
-      <rect x="4" y="34" width="50" height="11" rx="5.5" fill="#fff" />
-      <rect x="4" y="34" width="50" height="11" rx="5.5" fill="none" stroke="#e2e8f0" />
+      {esferas.map((e, i) => (
+        <g
+          key={i}
+          className="dyl-esfera"
+          style={{
+            transformOrigin: `${e.x}px 0px`,
+            animation: `dyl-vaiven ${4 + i}s ease-in-out ${i * 0.6}s infinite`,
+          }}
+        >
+          <line
+            x1={e.x}
+            y1="0"
+            x2={e.x}
+            y2={e.largo}
+            stroke="rgba(255,255,255,0.55)"
+            strokeWidth="0.8"
+          />
+          <rect x={e.x - 2.5} y={e.largo - 1} width="5" height="3.5" rx="1" fill="#e5c26b" />
+          <circle cx={e.x} cy={e.largo + e.r + 2} r={e.r} fill={e.color} />
+          <circle
+            cx={e.x - e.r * 0.35}
+            cy={e.largo + e.r * 0.65 + 2}
+            r={e.r * 0.28}
+            fill={e.brillo}
+            opacity="0.7"
+          />
+        </g>
+      ))}
     </svg>
   );
 }
 
-/** Pinos nevados para el borde de la pantalla de ingreso */
-export function Pinos({ className = '' }: { className?: string }) {
-  const pino = (x: number, alto: number, color: string) => {
-    const a = alto;
-    const b = x;
-    return (
-      <g key={x}>
-        <rect x={b - 3} y={100 - 10} width="6" height="10" fill="#7c4a24" />
-        <path
-          d={`M${b} ${100 - a} L${b + a * 0.32} ${100 - a * 0.55} L${b - a * 0.32} ${100 - a * 0.55} Z`}
-          fill={color}
-        />
-        <path
-          d={`M${b} ${100 - a * 0.75} L${b + a * 0.42} ${100 - a * 0.3} L${b - a * 0.42} ${100 - a * 0.3} Z`}
-          fill={color}
-        />
-        <path
-          d={`M${b} ${100 - a * 0.5} L${b + a * 0.52} ${90} L${b - a * 0.52} ${90} Z`}
-          fill={color}
-        />
-        <path
-          d={`M${b} ${100 - a} L${b + a * 0.12} ${100 - a * 0.84} L${b - a * 0.12} ${100 - a * 0.84} Z`}
-          fill="#fff"
-          opacity="0.9"
-        />
-      </g>
-    );
-  };
+/** Ramita de acebo, para acompañar el saludo */
+export function Acebo({ className = '' }: { className?: string }) {
   return (
-    <svg viewBox="0 0 200 100" className={className} aria-hidden="true">
-      {pino(40, 70, '#14532d')}
-      {pino(95, 92, '#166534')}
-      {pino(150, 62, '#14532d')}
-      <text x="95" y="13" textAnchor="middle" fontSize="16" fill="#facc15">
-        ★
-      </text>
+    <svg viewBox="0 0 32 24" className={className} aria-hidden="true">
+      <path d="M15 13 C 10 6, 4 8, 1 5 C 3 9, 2 12, 4 14 C 7 13, 11 15, 15 13 Z" fill="#22c55e" />
+      <path
+        d="M17 13 C 22 6, 28 8, 31 5 C 29 9, 30 12, 28 14 C 25 13, 21 15, 17 13 Z"
+        fill="#16a34a"
+      />
+      <circle cx="13.5" cy="16" r="3" fill="#dc2626" />
+      <circle cx="18.5" cy="16" r="3" fill="#ef4444" />
+      <circle cx="16" cy="19.5" r="3" fill="#dc2626" />
     </svg>
   );
 }
 
-/** Pequeño adorno de algunos días especiales del calendario de diciembre */
-export function adornoDia(dia: number): string {
-  if (dia === 24 || dia === 25) return '🎄';
-  if (dia === 31) return '🎉';
-  return '';
+/** Días de diciembre que llevan una estrellita dorada en el calendario */
+export function adornoDia(dia: number): boolean {
+  return dia === 24 || dia === 25;
+}
+
+/** Estrellita dorada para el calendario */
+export function Estrella({ className = '' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 20 20" className={className} aria-hidden="true">
+      <path
+        d="M10 1.5 L12.4 7.2 L18.5 7.6 L13.8 11.5 L15.3 17.5 L10 14.2 L4.7 17.5 L6.2 11.5 L1.5 7.6 L7.6 7.2 Z"
+        fill="#f5c542"
+        stroke="#fff"
+        strokeWidth="1.2"
+      />
+    </svg>
+  );
 }

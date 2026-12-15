@@ -28,7 +28,7 @@ import AppImage from '@/components/ui/AppImage';
 import Solicitudes from './Solicitudes';
 import InstallBanner from './InstallBanner';
 import AvisosBanner from './AvisosBanner';
-import { Guirnalda, GorroPascuero, Nieve, Pinos, adornoDia, useTema } from './DecoracionNavidad';
+import { Acebo, Esferas, Estrella, Nieve, adornoDia, useTema } from './DecoracionNavidad';
 import { apagarAvisosAlSalir, useMisTurnosEnVivo } from '@/lib/misTurnosVivo';
 
 // Letra manuscrita para el título «Mis Turnos» (guardada en el proyecto, como la otra)
@@ -311,23 +311,17 @@ function LoginScreen({
 
   return (
     <div
-      className={`relative min-h-[var(--app-height,100dvh)] flex flex-col bg-gradient-to-br ${navidad ? 'from-[#0b1d3a] via-[#123063] to-[#14532d]' : 'from-[#0f2744] via-[#16386a] to-[#1d4ed8]'}`}
+      className={`relative min-h-[var(--app-height,100dvh)] flex flex-col bg-gradient-to-br from-[#0f2744] via-[#16386a] to-[#1d4ed8]`}
     >
       {navidad && (
         <>
-          <Nieve cantidad={40} caida="100vh" />
-          <Guirnalda luces={14} />
+          <Nieve cantidad={18} caida="100vh" />
+          <Esferas className="pointer-events-none absolute top-0 right-4 w-20" />
         </>
       )}
       <div
-        className={`relative px-6 pt-16 ${navidad ? 'pb-16' : 'pb-8'} flex flex-col items-center gap-2.5 text-white text-center`}
+        className={`relative px-6 pt-16 pb-8 flex flex-col items-center gap-2.5 text-white text-center`}
       >
-        {navidad && (
-          <>
-            <Pinos className="pointer-events-none absolute -bottom-1 right-1 w-32" />
-            <Pinos className="pointer-events-none absolute -bottom-1 left-1 w-20 opacity-80" />
-          </>
-        )}
         <div className="flex items-center justify-center gap-3 mb-1">
           {BRANCH_LOGOS.map((logo) => (
             <div
@@ -861,12 +855,7 @@ function MonthScreen({
                           )}
 
                           {navidad && month === 12 && adornoDia(i + 1) && (
-                            <span
-                              className="absolute -top-1.5 -right-1 text-[13px] leading-none"
-                              aria-hidden="true"
-                            >
-                              {adornoDia(i + 1)}
-                            </span>
+                            <Estrella className="absolute -top-1.5 -right-1 w-4 h-4" />
                           )}
                           {wasChanged && (
                             <span
@@ -997,12 +986,12 @@ function Shell({
       <div className="max-w-md lg:max-w-6xl mx-auto pb-24 lg:pb-6">
         {/* Encabezado azul con el nombre de la app y la campanita */}
         <header
-          className={`relative bg-gradient-to-br ${navidad ? 'from-[#0b1d3a] via-[#143a7a] to-[#166534] pt-9' : 'from-blue-800 via-blue-700 to-blue-500 pt-5'} text-white px-5 lg:px-6 pb-20 overflow-hidden`}
+          className={`relative bg-gradient-to-br from-blue-800 via-blue-700 to-blue-500 pt-5 text-white px-5 lg:px-6 pb-20 overflow-hidden`}
         >
           {navidad && (
             <>
               <Nieve />
-              <Guirnalda />
+              <Esferas className="pointer-events-none absolute top-0 left-[46%] w-24 hidden lg:block" />
             </>
           )}
           {/* Manchas suaves de fondo */}
@@ -1016,9 +1005,6 @@ function Shell({
           />
           <div className="relative flex items-center gap-3">
             <span className="relative w-14 h-14 shrink-0 rounded-full bg-white shadow-md flex items-center justify-center p-0.5">
-              {navidad && (
-                <GorroPascuero className="absolute -top-[18px] -left-[10px] w-[46px] -rotate-[18deg] z-10" />
-              )}
               <AppImage
                 src={logoSucursal(data.sucursal).src}
                 alt={logoSucursal(data.sucursal).alt}
@@ -1029,7 +1015,8 @@ function Shell({
             </span>
             <div className="flex-1 min-w-0">
               <h1 className="text-[23px] font-extrabold leading-tight">
-                Hola, {primerNombre} {navidad ? '🎄' : '👋'}
+                Hola, {primerNombre}{' '}
+                {navidad ? <Acebo className="inline-block w-7 h-[21px] align-[-2px]" /> : '👋'}
               </h1>
               <p className="text-[13px] text-blue-100 leading-snug">
                 {navidad ? '¡Felices fiestas!' : 'Que tengas un excelente día'}
