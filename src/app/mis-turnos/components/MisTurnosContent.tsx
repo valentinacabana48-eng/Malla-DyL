@@ -510,7 +510,9 @@ function TodayHero({
   const turno = d?.s && d?.e && !d.esp;
   const horas = dayHours(d);
   return (
-    <div className="relative overflow-hidden rounded-3xl bg-white border border-white shadow-[0_12px_30px_-12px_rgba(30,64,175,0.35)] px-5 py-4">
+    <div
+      className={`relative overflow-hidden rounded-3xl bg-white px-5 py-4 ${navidad ? 'border-2 border-[#f0c75e] shadow-[0_0_0_3px_rgba(240,199,94,0.18),0_12px_30px_-12px_rgba(30,64,175,0.35)]' : 'border border-white shadow-[0_12px_30px_-12px_rgba(30,64,175,0.35)]'}`}
+    >
       {navidad ? (
         // Ofertín navideño saludando desde la tarjeta de hoy
         <OfertinNavidad className="absolute z-10 right-2 bottom-1.5 w-[86px] lg:w-[104px] pointer-events-none" />
@@ -728,7 +730,7 @@ function MonthScreen({
             ).map(([Icono, color, valor, texto], n) => (
               <div
                 key={texto}
-                className="relative bg-white rounded-2xl border border-white shadow-[0_8px_24px_-10px_rgba(30,64,175,0.25)] px-2 py-3 flex flex-col items-center text-center"
+                className={`relative bg-white rounded-2xl px-2 py-3 flex flex-col items-center text-center ${navidad ? 'border-2 border-[#f0c75e] shadow-[0_0_0_3px_rgba(240,199,94,0.18),0_8px_24px_-10px_rgba(30,64,175,0.25)]' : 'border border-white shadow-[0_8px_24px_-10px_rgba(30,64,175,0.25)]'}`}
               >
                 {navidad && (
                   <Adorno
