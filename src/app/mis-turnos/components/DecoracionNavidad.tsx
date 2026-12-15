@@ -237,7 +237,7 @@ export function EscenaNieve({
 }) {
   return (
     <div
-      className={`pointer-events-none relative overflow-hidden w-full ${regalo ? 'h-[160px]' : 'h-[100px] lg:h-[140px]'} ${className}`}
+      className={`pointer-events-none relative overflow-hidden w-full ${regalo ? 'h-[160px]' : 'h-[70px]'} ${className}`}
       aria-hidden="true"
     >
       {regalo ? (
@@ -253,11 +253,7 @@ export function EscenaNieve({
           <Adorno nombre="copo-2" className="bottom-[70px] right-[32%] w-[34px] opacity-90" />
         </>
       ) : (
-        <Adorno
-          nombre="rama-esquina"
-          className="bottom-1 left-0 w-[66px] lg:w-[100px]"
-          style={{ transform: 'scaleX(-1)' }}
-        />
+        <Adorno nombre="regalo-dorado" className="bottom-[14px] left-3 w-[50px] lg:w-[70px]" />
       )}
       <svg
         className={`absolute bottom-0 inset-x-0 w-full ${regalo ? 'h-12' : 'h-9'}`}

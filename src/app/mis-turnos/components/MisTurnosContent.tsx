@@ -779,22 +779,9 @@ function MonthScreen({
             id="calendario"
             className="relative scroll-mt-3 bg-white rounded-3xl shadow-[0_8px_24px_-10px_rgba(30,64,175,0.25)] p-2 lg:p-3"
           >
-            {navidad && (
-              <>
-                <Adorno
-                  nombre="rama-luces"
-                  className="-top-4 -left-1 w-[104px] lg:w-[150px] z-10"
-                  style={{ transform: 'scaleX(-1) rotate(-14deg)' }}
-                />
-                <Adorno
-                  nombre="esfera-roja"
-                  className="top-[6px] left-[66px] w-[18px] z-10 lg:left-[92px]"
-                />
-              </>
-            )}
             {/* «Mi Calendario» y el mes */}
             <div
-              className={`flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-2 pb-2 ${navidad ? 'pt-7 lg:pt-9' : 'pt-1.5'}`}
+              className={`flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-2 pb-2 pt-1.5`}
             >
               <div className="min-w-0">
                 <p className="flex items-center gap-2 text-[16px] lg:text-[17px] font-bold text-slate-900 whitespace-nowrap">
