@@ -133,14 +133,6 @@ export function CieloNoche() {
       <Estilos />
       <span className="absolute inset-0 bg-[linear-gradient(165deg,#0a1d5c_0%,#13388f_50%,#1d55b9_100%)]" />
       <Bokeh copos={[{ x: '90%', y: '62%', tam: 24, op: 0.85 }]} />
-      <Destellos
-        puntos={[
-          ['22%', '70%', 14, 0],
-          ['48%', '82%', 10, 1.2],
-          ['64%', '58%', 12, 0.6],
-          ['6%', '40%', 10, 2],
-        ]}
-      />
       <Nieve cantidad={18} />
     </span>
   );
