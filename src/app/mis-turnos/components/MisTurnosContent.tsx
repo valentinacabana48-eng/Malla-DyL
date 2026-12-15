@@ -29,12 +29,11 @@ import Solicitudes from './Solicitudes';
 import InstallBanner from './InstallBanner';
 import AvisosBanner from './AvisosBanner';
 import {
+  CieloNoche,
   EscenaNieve,
   Estrella,
   FondoNavidad,
-  GorroPascuero,
-  LucesCalidas,
-  RamaPino,
+  RamaConLuces,
   adornoDia,
   useTema,
 } from './DecoracionNavidad';
@@ -320,14 +319,12 @@ function LoginScreen({
 
   return (
     <div
-      className={`relative min-h-[var(--app-height,100dvh)] flex flex-col ${navidad ? 'overflow-hidden' : 'bg-gradient-to-br from-[#0f2744] via-[#16386a] to-[#1d4ed8]'}`}
+      className={`relative min-h-[var(--app-height,100dvh)] flex flex-col ${navidad ? '' : 'bg-gradient-to-br from-[#0f2744] via-[#16386a] to-[#1d4ed8]'}`}
     >
       {navidad && (
         <>
           <FondoNavidad />
-          <LucesCalidas luces={9} className="z-10" />
-          <RamaPino espejo className="pointer-events-none absolute top-0 left-0 w-32 z-10" />
-          <RamaPino className="pointer-events-none absolute top-0 right-0 w-32 z-10" />
+          <RamaConLuces className="pointer-events-none absolute top-0 right-0 w-40 z-0" />
         </>
       )}
       <div
@@ -361,7 +358,7 @@ function LoginScreen({
       </div>
       <form
         onSubmit={handleSubmit}
-        className={`relative z-10 bg-white px-6 py-8 flex flex-col gap-5 max-w-md mx-auto ${navidad ? 'w-[calc(100%-2rem)] rounded-[28px] shadow-2xl shadow-blue-950/40' : 'flex-1 w-full rounded-t-[28px]'}`}
+        className={`relative z-10 bg-white px-6 py-8 flex flex-col gap-5 max-w-md mx-auto ${navidad ? 'w-[calc(100%-2.5rem)] rounded-[28px] shadow-2xl shadow-blue-950/40' : 'flex-1 w-full rounded-t-[28px]'}`}
       >
         {notice && (
           <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2.5">
@@ -438,8 +435,7 @@ function LoginScreen({
           <AdminLink className="h-12 rounded-[14px] border border-gray-300 text-gray-700 text-[15px] font-semibold flex items-center justify-center gap-2" />
         )}
       </form>
-      {navidad && <EscenaNieve className="z-10 mt-auto -mb-px" />}
-      {navidad && <div className="relative z-10 h-4 bg-white" aria-hidden="true" />}
+      {navidad && <EscenaNieve regalo className="z-20 -mt-12 max-w-md mx-auto" />}
     </div>
   );
 }
@@ -694,9 +690,6 @@ function MonthScreen({
           {isCurrentMonth && (
             <>
               <div className="relative">
-                {navidad && (
-                  <GorroPascuero className="pointer-events-none absolute -top-8 -right-3 w-[92px] rotate-[14deg] z-10" />
-                )}
                 <TodayHero
                   label={`${DOW_NAMES[hoy.date.getDay()]} ${hoy.day} de ${mesLargo}`}
                   d={today}
@@ -967,7 +960,7 @@ function MonthScreen({
           </div>
 
           <p
-            className={`${vista === 'solicitudes' ? 'hidden lg:block' : ''} text-xs ${navidad ? 'text-blue-50/90' : 'text-slate-400'} text-center`}
+            className={`${vista === 'solicitudes' ? 'hidden lg:block' : ''} text-xs text-slate-400 text-center`}
           >
             Publicada el {formatFecha(data.published_at)}
           </p>
@@ -1001,24 +994,19 @@ function Shell({
   const [askSalir, setAskSalir] = useState(false);
   return (
     <div
-      className={`relative min-h-[var(--app-height,100dvh)] text-slate-900 ${navidad ? 'flex flex-col' : 'bg-gradient-to-b from-slate-50 via-blue-50/40 to-slate-100'}`}
+      className={`relative min-h-[var(--app-height,100dvh)] text-slate-900 ${navidad ? 'bg-gradient-to-b from-[#f4f8fe] to-[#e9f0fa]' : 'bg-gradient-to-b from-slate-50 via-blue-50/40 to-slate-100'}`}
     >
-      {navidad && <FondoNavidad />}
       <div
-        className={`relative z-10 w-full max-w-md lg:max-w-6xl mx-auto ${navidad ? 'pb-2' : 'pb-24 lg:pb-6'}`}
+        className={`relative z-10 w-full max-w-md lg:max-w-6xl mx-auto ${navidad ? 'pb-28 lg:pb-16' : 'pb-24 lg:pb-6'}`}
       >
         {/* Encabezado azul con el nombre de la app y la campanita */}
         <header
-          className={`relative ${navidad ? 'pt-14 lg:pt-24' : 'bg-gradient-to-br from-blue-800 via-blue-700 to-blue-500 pt-5'} text-white px-5 lg:px-6 pb-20 overflow-hidden`}
+          className={`relative ${navidad ? 'pt-12 lg:pt-14 lg:pr-48' : 'bg-gradient-to-br from-blue-800 via-blue-700 to-blue-500 pt-5'} text-white px-5 lg:px-6 pb-20 overflow-hidden`}
         >
           {navidad ? (
             <>
-              <LucesCalidas luces={9} />
-              <RamaPino
-                espejo
-                className="pointer-events-none absolute top-0 -left-2 w-24 lg:w-36"
-              />
-              <RamaPino className="pointer-events-none absolute top-0 -right-2 w-36" />
+              <CieloNoche />
+              <RamaConLuces className="pointer-events-none absolute top-0 right-0 w-44 lg:w-56" />
             </>
           ) : (
             <>
@@ -1045,9 +1033,7 @@ function Shell({
             </span>
             <div className="flex-1 min-w-0">
               <h1 className="text-[23px] font-extrabold leading-tight">Hola, {primerNombre} 👋</h1>
-              <p className="text-[13px] text-blue-100 leading-snug">
-                {navidad ? '¡Felices fiestas!' : 'Que tengas un excelente día'}
-              </p>
+              <p className="text-[13px] text-blue-100 leading-snug">Que tengas un excelente día</p>
               <p className="text-[12px] text-blue-200/90 leading-snug truncate">{data.sucursal}</p>
             </div>
             <button
@@ -1079,9 +1065,9 @@ function Shell({
             </button>
           </div>
           {/* Ola de abajo */}
-          {!navidad && (
+          {
             <svg
-              className="absolute bottom-0 left-0 w-full h-8 text-slate-50"
+              className={`absolute bottom-0 left-0 w-full h-8 ${navidad ? 'text-[#f4f8fe]' : 'text-slate-50'}`}
               viewBox="0 0 400 32"
               preserveAspectRatio="none"
               aria-hidden="true"
@@ -1091,18 +1077,13 @@ function Shell({
                 fill="currentColor"
               />
             </svg>
-          )}
+          }
         </header>
 
         {/* El contenido sube y se monta sobre el azul */}
         <div className="relative -mt-14">{children}</div>
       </div>
-      {navidad && (
-        <>
-          <EscenaNieve className="z-10 mt-auto -mb-px" />
-          <div className="relative z-10 h-[76px] lg:h-3 bg-white" aria-hidden="true" />
-        </>
-      )}
+      {navidad && <EscenaNieve className="!fixed bottom-[60px] lg:bottom-0 inset-x-0 z-20" />}
 
       {/* Menú de abajo (celular) */}
       <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 pb-[env(safe-area-inset-bottom)]">
