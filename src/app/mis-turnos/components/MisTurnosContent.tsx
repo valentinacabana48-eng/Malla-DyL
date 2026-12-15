@@ -35,7 +35,6 @@ import {
   EsquinaNavidad,
   GorroPascuero,
   OfertinNavidad,
-  MontesNieve,
   useTema,
 } from './DecoracionNavidad';
 import { apagarAvisosAlSalir, useMisTurnosEnVivo } from '@/lib/misTurnosVivo';
@@ -1070,10 +1069,8 @@ function Shell({
               Salir
             </button>
           </div>
-          {/* Ola de abajo (en Navidad, montes de nieve) */}
-          {navidad ? (
-            <MontesNieve fondo className="h-[72px] lg:h-[96px]" />
-          ) : (
+          {/* Ola de abajo */}
+          {
             <svg
               className={`absolute bottom-0 left-0 w-full h-8 ${navidad ? 'text-[#f4f8fe]' : 'text-slate-50'}`}
               viewBox="0 0 400 32"
@@ -1085,7 +1082,7 @@ function Shell({
                 fill="currentColor"
               />
             </svg>
-          )}
+          }
         </header>
 
         {/* El contenido sube y se monta sobre el azul */}
