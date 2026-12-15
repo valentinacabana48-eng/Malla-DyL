@@ -511,11 +511,11 @@ function TodayHero({
   const horas = dayHours(d);
   return (
     <div
-      className={`relative overflow-hidden rounded-3xl bg-white px-5 py-4 ${navidad ? 'border-2 border-[#d62839] shadow-[0_0_0_3px_rgba(214,40,57,0.15),0_12px_30px_-12px_rgba(30,64,175,0.35)]' : 'border border-white shadow-[0_12px_30px_-12px_rgba(30,64,175,0.35)]'}`}
+      className={`relative overflow-hidden rounded-3xl bg-white px-4 py-3 ${navidad ? 'border-[1.5px] border-[#d62839]/80 shadow-[0_12px_30px_-12px_rgba(30,64,175,0.35)]' : 'border border-white shadow-[0_12px_30px_-12px_rgba(30,64,175,0.35)]'}`}
     >
       {navidad ? (
         // Ofertín navideño saludando desde la tarjeta de hoy
-        <OfertinNavidad className="absolute z-10 right-2 bottom-1.5 w-[86px] lg:w-[104px] pointer-events-none" />
+        <OfertinNavidad className="absolute z-10 right-1.5 bottom-1 w-[80px] lg:w-[100px] pointer-events-none" />
       ) : (
         <>
           {/* Calendario decorativo a la derecha */}
@@ -541,25 +541,29 @@ function TodayHero({
       </div>
       {turno ? (
         <>
-          <p className="relative mt-3 text-[clamp(32px,10vw,42px)] leading-none font-extrabold tracking-tight text-slate-900 tabular-nums whitespace-nowrap">
+          <p className="relative mt-2 text-[clamp(28px,8.5vw,36px)] leading-none font-extrabold tracking-tight text-slate-900 tabular-nums whitespace-nowrap">
             {d.s}
             <span className="mx-2">–</span>
             {d.e}
           </p>
-          <p className="relative mt-3 flex items-center gap-1.5 text-[14px] font-medium text-slate-700">
+          <p
+            className={`relative mt-2 flex items-center gap-1.5 text-[13px] font-medium text-slate-700 ${navidad ? 'pr-[74px] lg:pr-[92px]' : ''}`}
+          >
             <Clock size={16} className="shrink-0" aria-hidden="true" />
             {fmtHoras(horas)} h de trabajo
             {d.col ? ` • Colación: ${d.col} min` : ''}
           </p>
         </>
       ) : (
-        <p className="mt-2 text-[26px] leading-tight font-semibold text-slate-900">
+        <p className="mt-2 text-[22px] leading-tight font-semibold text-slate-900">
           {k === 'especial' && <span className="mr-2">{specialIcon(d)}</span>}
           {k === 'libre' ? 'Día libre' : dayText(d)}
         </p>
       )}
       {manana && (
-        <p className="relative mt-3 pt-3 border-t border-slate-200/70 flex items-center gap-2 text-[14px] text-slate-600">
+        <p
+          className={`relative mt-2 pt-2 border-t border-slate-200/70 flex items-center gap-2 text-[13px] text-slate-600 ${navidad ? 'pr-[74px] lg:pr-[92px]' : ''}`}
+        >
           {(() => {
             const MIcon = HERO_STYLE[heroKind(manana.d)].Icon;
             return <MIcon size={15} className="text-slate-400 shrink-0" aria-hidden="true" />;
@@ -730,17 +734,19 @@ function MonthScreen({
             ).map(([Icono, color, valor, texto], n) => (
               <div
                 key={texto}
-                className={`relative bg-white rounded-2xl px-2 py-3 flex flex-col items-center text-center ${navidad ? 'border-2 border-[#d62839] shadow-[0_0_0_3px_rgba(214,40,57,0.15),0_8px_24px_-10px_rgba(30,64,175,0.25)]' : 'border border-white shadow-[0_8px_24px_-10px_rgba(30,64,175,0.25)]'}`}
+                className={`relative bg-white rounded-2xl px-2 py-2 flex flex-col items-center text-center ${navidad ? 'border-[1.5px] border-[#d62839]/80 shadow-[0_8px_24px_-10px_rgba(30,64,175,0.25)]' : 'border border-white shadow-[0_8px_24px_-10px_rgba(30,64,175,0.25)]'}`}
               >
                 {navidad && (
                   <Adorno
                     nombre={['esfera-roja', 'esfera-dorada', 'copo-2'][n]}
-                    className={`-top-2 right-2.5 ${n === 2 ? 'top-1.5 w-[22px]' : 'w-[20px]'}`}
+                    className={`right-2.5 ${n === 2 ? '-top-[7px] w-[14px]' : '-top-[15px] w-[13px]'}`}
                   />
                 )}
-                <Icono size={24} className={`mb-1 ${color}`} aria-hidden="true" />
-                <p className="text-[21px] font-extrabold leading-tight text-slate-900">{valor}</p>
-                <p className="text-[12px] leading-tight text-slate-600">{texto}</p>
+                <p className="flex items-center gap-1 text-[18px] font-extrabold leading-tight text-slate-900">
+                  <Icono size={17} className={`shrink-0 ${color}`} aria-hidden="true" />
+                  {valor}
+                </p>
+                <p className="text-[11px] leading-tight text-slate-600">{texto}</p>
               </div>
             ))}
           </div>
