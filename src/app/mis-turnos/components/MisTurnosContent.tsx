@@ -513,7 +513,7 @@ function TodayHero({
     <div className="relative overflow-hidden rounded-3xl bg-white border border-white shadow-[0_12px_30px_-12px_rgba(30,64,175,0.35)] px-5 py-4">
       {navidad ? (
         // Ofertín navideño saludando desde la tarjeta de hoy
-        <OfertinNavidad className="absolute right-2 bottom-1.5 w-[86px] lg:w-[104px] pointer-events-none" />
+        <OfertinNavidad className="absolute z-10 right-2 bottom-1.5 w-[86px] lg:w-[104px] pointer-events-none" />
       ) : (
         <>
           {/* Calendario decorativo a la derecha */}
