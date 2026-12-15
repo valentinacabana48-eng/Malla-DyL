@@ -238,7 +238,7 @@ export function EscenaNieve({
 }) {
   return (
     <div
-      className={`pointer-events-none relative overflow-hidden w-full ${regalo ? 'h-[160px]' : 'h-[110px]'} ${className}`}
+      className={`pointer-events-none relative overflow-hidden w-full ${regalo ? 'h-[160px]' : 'h-[80px]'} ${className}`}
       aria-hidden="true"
     >
       {regalo ? (
@@ -250,7 +250,7 @@ export function EscenaNieve({
           />
           <Adorno nombre="regalo-dorado" className="bottom-3 left-8 w-[104px]" />
           <Adorno nombre="rama-esquina" className="bottom-0 left-[118px] w-[92px] rotate-[6deg]" />
-          <Adorno nombre="ofertin" className="bottom-1 right-2 w-[118px]" />
+          <Adorno nombre="ofertin" className="bottom-[22px] right-3 w-[92px]" />
           <Adorno nombre="copo-2" className="bottom-[70px] right-[32%] w-[34px] opacity-90" />
         </>
       ) : (
@@ -259,26 +259,26 @@ export function EscenaNieve({
           {/* Regalo que se mueve cada tanto, con esferas y brillos */}
           <Adorno
             nombre="regalo-dorado"
-            className="dyl-anim bottom-[16px] left-2 w-[66px] lg:w-[84px] origin-bottom"
+            className="dyl-anim bottom-[12px] left-2 w-[46px] lg:w-[70px] origin-bottom"
             style={{ animation: 'dyl-meneo 4s ease-in-out infinite' }}
           />
           <Adorno
             nombre="esfera-roja"
-            className="bottom-[14px] left-[64px] w-[34px] lg:left-[82px] lg:w-[40px]"
+            className="bottom-[10px] left-[46px] w-[24px] lg:left-[68px] lg:w-[34px]"
           />
           <Adorno
             nombre="esfera-dorada"
-            className="bottom-[16px] left-[94px] w-[28px] lg:left-[118px] lg:w-[34px]"
+            className="bottom-[12px] left-[66px] w-[20px] lg:left-[98px] lg:w-[28px]"
           />
           {[
-            ['left-[6px]', 'bottom-[78px]', 0],
-            ['left-[60px]', 'bottom-[86px]', 0.8],
-            ['left-[96px]', 'bottom-[60px]', 1.6],
-            ['left-[30px]', 'bottom-[96px]', 2.4],
+            ['left-[4px]', 'bottom-[58px]', 0],
+            ['left-[46px]', 'bottom-[54px]', 0.8],
+            ['left-[84px]', 'bottom-[40px]', 1.6],
+            ['left-[24px]', 'bottom-[66px]', 2.4],
           ].map(([x, y, d]) => (
             <span
               key={`${x}${y}`}
-              className={`dyl-anim absolute ${x} ${y} w-4 h-4`}
+              className={`dyl-anim absolute ${x} ${y} w-3 h-3`}
               style={{ animation: `dyl-titila 1.8s ease-in-out ${d}s infinite` }}
             >
               <Estrella className="w-full h-full" />
