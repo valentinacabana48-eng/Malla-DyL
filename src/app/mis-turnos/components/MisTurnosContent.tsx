@@ -34,6 +34,7 @@ import {
   Estrella,
   FondoNavidad,
   EsquinaNavidad,
+  GorroPascuero,
   adornoDia,
   useTema,
 } from './DecoracionNavidad';
@@ -1023,6 +1024,9 @@ function Shell({
           )}
           <div className="relative flex items-center gap-3">
             <span className="relative w-14 h-14 shrink-0 rounded-full bg-white shadow-md flex items-center justify-center p-0.5">
+              {navidad && (
+                <GorroPascuero className="pointer-events-none absolute -top-[22px] -left-[12px] w-[50px] -rotate-[24deg] z-10" />
+              )}
               <AppImage
                 src={logoSucursal(data.sucursal).src}
                 alt={logoSucursal(data.sucursal).alt}

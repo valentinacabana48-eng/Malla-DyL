@@ -258,6 +258,49 @@ export function EscenaNieve({
   );
 }
 
+// ─── Gorro del Viejito Pascuero ──────────────────────────────────────────────
+
+/** Gorro rojo con borde blanco esponjoso, para poner sobre el logo */
+export function GorroPascuero({ className = '' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 124 104" className={className} aria-hidden="true">
+      <defs>
+        <linearGradient id="dyl-gorro" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#f04747" />
+          <stop offset="100%" stopColor="#a3111a" />
+        </linearGradient>
+        <radialGradient id="dyl-piel" cx="40%" cy="35%" r="70%">
+          <stop offset="0%" stopColor="#ffffff" />
+          <stop offset="100%" stopColor="#d9e2ee" />
+        </radialGradient>
+      </defs>
+      {/* Punta que cae hacia la derecha */}
+      <path
+        d="M14 80 C 16 42, 42 12, 76 12 C 98 12, 112 30, 114 58 L 102 60 C 100 46, 94 38, 86 36 C 92 50, 96 64, 98 80 Z"
+        fill="url(#dyl-gorro)"
+      />
+      <path
+        d="M40 30 C 52 22, 66 20, 76 22"
+        stroke="#ffffff"
+        strokeWidth="3"
+        strokeLinecap="round"
+        opacity="0.25"
+        fill="none"
+      />
+      {/* Borde esponjoso */}
+      <rect x="6" y="72" width="100" height="22" rx="11" fill="url(#dyl-piel)" />
+      <g fill="#ffffff" opacity="0.9">
+        {[16, 30, 44, 58, 72, 86, 98].map((x, i) => (
+          <circle key={x} cx={x} cy={i % 2 ? 76 : 89} r="5" />
+        ))}
+      </g>
+      {/* Pompón */}
+      <circle cx="110" cy="66" r="12" fill="url(#dyl-piel)" />
+      <circle cx="106" cy="62" r="4" fill="#ffffff" />
+    </svg>
+  );
+}
+
 // ─── Calendario ──────────────────────────────────────────────────────────────
 
 /** Días de diciembre que llevan una estrellita dorada en el calendario */
