@@ -153,8 +153,49 @@ export function FondoNavidad() {
           { x: '74%', y: '86%', tam: 30, op: 0.7 },
         ]}
       />
+      <Destellos
+        puntos={[
+          ['16%', '18%', 16, 0],
+          ['84%', '34%', 14, 0.9],
+          ['10%', '52%', 12, 1.8],
+          ['92%', '58%', 16, 0.4],
+          ['6%', '72%', 14, 1.3],
+          ['90%', '80%', 12, 2.2],
+          ['40%', '8%', 10, 1.6],
+        ]}
+      />
       <Nieve cantidad={34} caida="110vh" />
     </div>
+  );
+}
+
+/** Destellos de luz de cuatro puntas que titilan */
+export function Destellos({ puntos }: { puntos: [string, string, number, number][] }) {
+  return (
+    <>
+      {puntos.map(([x, y, tam, d]) => (
+        <span
+          key={`${x}${y}`}
+          className="dyl-anim absolute"
+          style={{
+            left: x,
+            top: y,
+            width: tam,
+            height: tam,
+            filter:
+              'drop-shadow(0 0 4px rgba(255,255,255,.9)) drop-shadow(0 0 10px rgba(191,219,254,.8))',
+            animation: `dyl-titila 2.6s ease-in-out ${d}s infinite`,
+          }}
+        >
+          <svg viewBox="0 0 20 20" className="w-full h-full">
+            <path
+              d="M10 0 C10.8 6.5 13.5 9.2 20 10 C13.5 10.8 10.8 13.5 10 20 C9.2 13.5 6.5 10.8 0 10 C6.5 9.2 9.2 6.5 10 0 Z"
+              fill="#ffffff"
+            />
+          </svg>
+        </span>
+      ))}
+    </>
   );
 }
 
@@ -181,6 +222,27 @@ export function Adorno({
       draggable={false}
       className={`pointer-events-none select-none absolute max-w-none ${className}`}
       style={style}
+    />
+  );
+}
+
+/** Montes de nieve con sombra y brillo, pegados abajo */
+export function MontesNieve({
+  className = '',
+  fondo = false,
+}: {
+  className?: string;
+  /** Se funde con el fondo claro de la página */
+  fondo?: boolean;
+}) {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={`${RUTA}/${fondo ? 'nieve-montes-fondo' : 'nieve-montes'}.webp`}
+      alt=""
+      aria-hidden="true"
+      draggable={false}
+      className={`pointer-events-none select-none absolute bottom-0 inset-x-0 w-full object-cover object-top ${className}`}
     />
   );
 }
@@ -238,9 +300,11 @@ export function EscenaNieve({
 }) {
   return (
     <div
-      className={`pointer-events-none relative overflow-hidden w-full ${regalo ? 'h-[160px]' : 'h-[110px]'} ${className}`}
+      className={`pointer-events-none relative overflow-hidden w-full ${regalo ? 'h-[160px]' : 'h-[80px]'} ${className}`}
       aria-hidden="true"
     >
+      {/* Montes de nieve con volumen */}
+      <MontesNieve className={regalo ? 'h-[96px]' : 'h-[46px] lg:h-[64px]'} />
       {regalo ? (
         <>
           <Adorno
@@ -250,7 +314,7 @@ export function EscenaNieve({
           />
           <Adorno nombre="regalo-dorado" className="bottom-3 left-8 w-[104px]" />
           <Adorno nombre="rama-esquina" className="bottom-0 left-[118px] w-[92px] rotate-[6deg]" />
-          <Adorno nombre="ofertin" className="bottom-1 right-2 w-[118px]" />
+          <Adorno nombre="ofertin" className="bottom-[22px] right-3 w-[92px]" />
           <Adorno nombre="copo-2" className="bottom-[70px] right-[32%] w-[34px] opacity-90" />
         </>
       ) : (
@@ -259,26 +323,26 @@ export function EscenaNieve({
           {/* Regalo que se mueve cada tanto, con esferas y brillos */}
           <Adorno
             nombre="regalo-dorado"
-            className="dyl-anim bottom-[16px] left-2 w-[66px] lg:w-[84px] origin-bottom"
+            className="dyl-anim bottom-[12px] left-2 w-[46px] lg:w-[70px] origin-bottom"
             style={{ animation: 'dyl-meneo 4s ease-in-out infinite' }}
           />
           <Adorno
             nombre="esfera-roja"
-            className="bottom-[14px] left-[64px] w-[34px] lg:left-[82px] lg:w-[40px]"
+            className="bottom-[10px] left-[46px] w-[24px] lg:left-[68px] lg:w-[34px]"
           />
           <Adorno
             nombre="esfera-dorada"
-            className="bottom-[16px] left-[94px] w-[28px] lg:left-[118px] lg:w-[34px]"
+            className="bottom-[12px] left-[66px] w-[20px] lg:left-[98px] lg:w-[28px]"
           />
           {[
-            ['left-[6px]', 'bottom-[78px]', 0],
-            ['left-[60px]', 'bottom-[86px]', 0.8],
-            ['left-[96px]', 'bottom-[60px]', 1.6],
-            ['left-[30px]', 'bottom-[96px]', 2.4],
+            ['left-[4px]', 'bottom-[58px]', 0],
+            ['left-[46px]', 'bottom-[54px]', 0.8],
+            ['left-[84px]', 'bottom-[40px]', 1.6],
+            ['left-[24px]', 'bottom-[66px]', 2.4],
           ].map(([x, y, d]) => (
             <span
               key={`${x}${y}`}
-              className={`dyl-anim absolute ${x} ${y} w-4 h-4`}
+              className={`dyl-anim absolute ${x} ${y} w-3 h-3`}
               style={{ animation: `dyl-titila 1.8s ease-in-out ${d}s infinite` }}
             >
               <Estrella className="w-full h-full" />
@@ -286,14 +350,6 @@ export function EscenaNieve({
           ))}
         </>
       )}
-      <svg
-        className={`absolute bottom-0 inset-x-0 w-full ${regalo ? 'h-12' : 'h-9'}`}
-        viewBox="0 0 400 64"
-        preserveAspectRatio="none"
-      >
-        <path d="M0 30 C 70 10, 140 26, 210 18 S 330 0, 400 16 L400 64 L0 64 Z" fill="#dbe7f6" />
-        <path d="M0 40 C 90 20, 170 44, 250 28 S 360 20, 400 32 L400 64 L0 64 Z" fill="#ffffff" />
-      </svg>
     </div>
   );
 }
