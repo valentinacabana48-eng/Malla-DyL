@@ -157,207 +157,64 @@ export function FondoNavidad() {
   );
 }
 
-// ─── Rama de pino con luces y esferas (esquina de arriba a la derecha) ───────
+// ─── Adornos con imágenes (ilustraciones con fondo transparente) ─────────────
 
-const VERDES = ['#0d4a2c', '#14633d', '#1b7a4b', '#0a3d24', '#21894f'];
+const RUTA = '/assets/images/navidad';
 
-function agujas(
-  x0: number,
-  y0: number,
-  x1: number,
-  y1: number,
-  n: number,
-  largo: number,
-  sem: number,
-  grosor = 1.7
-) {
-  const out: React.ReactNode[] = [];
-  const ang = Math.atan2(y1 - y0, x1 - x0);
-  // Sombra verde oscura que rellena la rama
-  out.push(
-    <line
-      key={`${sem}-sombra`}
-      x1={x0}
-      y1={y0}
-      x2={x1}
-      y2={y1}
-      stroke="#0a3a21"
-      strokeWidth={largo * 0.9}
-      strokeLinecap="round"
-      opacity="0.55"
-    />
-  );
-  const total = n * 2;
-  for (let i = 0; i < total; i++) {
-    const t = i / (total - 1);
-    const x = x0 + (x1 - x0) * t;
-    const y = y0 + (y1 - y0) * t;
-    const l = largo * (1 - 0.5 * t) * (0.75 + azar(sem + i * 7) * 0.35);
-    for (const lado of [-1, 1]) {
-      for (const k of [0, 1]) {
-        const a = ang + lado * (0.45 + k * 0.4 + azar(sem + i * 5 + lado + k) * 0.25);
-        const f = k ? 0.8 : 1;
-        out.push(
-          <line
-            key={`${sem}-${i}-${lado}-${k}`}
-            x1={x}
-            y1={y}
-            x2={x + Math.cos(a) * l * f}
-            y2={y + Math.sin(a) * l * f}
-            stroke={VERDES[Math.floor(azar(sem + i * 3 + lado * 2 + k) * VERDES.length)]}
-            strokeWidth={grosor}
-            strokeLinecap="round"
-          />
-        );
-      }
-    }
-  }
-  return out;
-}
-
-function Esfera({ x, y, r, tipo }: { x: number; y: number; r: number; tipo: 'roja' | 'dorada' }) {
-  return (
-    <g>
-      <line x1={x} y1={y - r - 16} x2={x} y2={y - r} stroke="#e7c770" strokeWidth="0.9" />
-      <rect x={x - r * 0.3} y={y - r - 4} width={r * 0.6} height="5" rx="1.2" fill="#caa34c" />
-      <circle cx={x} cy={y} r={r} fill={`url(#dyl-esf-${tipo})`} />
-      <ellipse
-        cx={x - r * 0.38}
-        cy={y - r * 0.42}
-        rx={r * 0.28}
-        ry={r * 0.17}
-        fill="#fff"
-        opacity="0.8"
-        transform={`rotate(-35 ${x - r * 0.38} ${y - r * 0.42})`}
-      />
-    </g>
-  );
-}
-
-/** Rama de pino que entra por la esquina, con luces cálidas y esferas roja y dorada */
-export function RamaConLuces({ className = '' }: { className?: string }) {
-  // Ampolletas sobre el cable que cuelga de izquierda a derecha
-  const cable = (t: number) => {
-    const x = 4 + t * 214;
-    const y = 8 + Math.sin(Math.PI * t * 1.6) * 26 + t * 18;
-    return { x, y };
-  };
-  const ampolletas = [0.1, 0.26, 0.42, 0.58, 0.74, 0.9].map(cable);
-  return (
-    <svg viewBox="0 0 220 170" className={className} aria-hidden="true">
-      <Estilos />
-      <defs>
-        <radialGradient id="dyl-esf-roja" cx="35%" cy="30%" r="75%">
-          <stop offset="0%" stopColor="#ff9a8f" />
-          <stop offset="45%" stopColor="#e3262b" />
-          <stop offset="100%" stopColor="#860c12" />
-        </radialGradient>
-        <radialGradient id="dyl-esf-dorada" cx="35%" cy="30%" r="75%">
-          <stop offset="0%" stopColor="#fff6cf" />
-          <stop offset="45%" stopColor="#e6b545" />
-          <stop offset="100%" stopColor="#8f6110" />
-        </radialGradient>
-        <radialGradient id="dyl-halo">
-          <stop offset="0%" stopColor="#ffe9a8" stopOpacity="0.95" />
-          <stop offset="45%" stopColor="#ffd36b" stopOpacity="0.45" />
-          <stop offset="100%" stopColor="#ffc24a" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-      {/* Ramas */}
-      <path d="M222 2 Q 170 30 108 46" stroke="#4a2f17" strokeWidth="3" fill="none" />
-      <path d="M222 40 Q 190 70 168 112" stroke="#4a2f17" strokeWidth="3" fill="none" />
-      <path d="M222 70 Q 205 100 204 150" stroke="#4a2f17" strokeWidth="2.5" fill="none" />
-      {agujas(222, 2, 108, 46, 22, 24, 1)}
-      {agujas(222, 40, 168, 112, 16, 24, 40)}
-      {agujas(222, 70, 204, 150, 12, 20, 70)}
-      {agujas(200, 14, 150, 4, 9, 14, 100)}
-      {/* Cable y ampolletas */}
-      <path
-        d={`M${ampolletas.map((p) => `${p.x} ${p.y}`).join(' L')}`}
-        stroke="#2a2a1e"
-        strokeWidth="1.2"
-        fill="none"
-        strokeLinejoin="round"
-      />
-      {ampolletas.map((p, i) => (
-        <g
-          key={i}
-          className="dyl-anim"
-          style={{
-            animation: `dyl-brillo ${1.8 + (i % 3) * 0.6}s ease-in-out ${i * 0.3}s infinite`,
-          }}
-        >
-          <circle cx={p.x} cy={p.y + 9} r="16" fill="url(#dyl-halo)" />
-          <rect x={p.x - 2.5} y={p.y} width="5" height="4" rx="1" fill="#3b3b2a" />
-          <ellipse cx={p.x} cy={p.y + 9} rx="4.6" ry="6" fill="#fff3c4" />
-        </g>
-      ))}
-      {/* Esferas */}
-      <Esfera x={112} y={66} r={15} tipo="roja" />
-      <Esfera x={208} y={146} r={19} tipo="dorada" />
-      {/* Bayas */}
-      <circle cx="184" cy="54" r="4" fill="#d61f26" />
-      <circle cx="190" cy="58" r="3.6" fill="#b5141b" />
-    </svg>
-  );
-}
-
-// ─── Ramita, regalo y nieve de abajo ─────────────────────────────────────────
-
-/** Ramita de pino con bayas rojas */
-export function Ramita({
+/** Imagen de adorno: no se puede tocar ni la leen los lectores de pantalla */
+function Adorno({
+  nombre,
   className = '',
-  espejo = false,
+  style,
 }: {
+  nombre: string;
   className?: string;
-  espejo?: boolean;
+  style?: React.CSSProperties;
 }) {
   return (
-    <svg
-      viewBox="0 0 140 100"
-      className={className}
-      style={espejo ? { transform: 'scaleX(-1)' } : undefined}
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={`${RUTA}/${nombre}.webp`}
+      alt=""
+      aria-hidden="true"
+      draggable={false}
+      className={`pointer-events-none select-none absolute max-w-none ${className}`}
+      style={style}
+    />
+  );
+}
+
+/**
+ * Esquina de arriba a la derecha: rama de pino con lucecitas, guirnalda de luces
+ * y esferas roja y dorada colgando.
+ */
+export function EsquinaNavidad({ className = '' }: { className?: string }) {
+  return (
+    <span
+      className={`pointer-events-none absolute top-0 right-0 w-[240px] h-[150px] lg:w-[320px] lg:h-[190px] ${className}`}
       aria-hidden="true"
     >
-      {agujas(4, 96, 134, 30, 16, 26, 300, 3.2)}
-      {agujas(30, 86, 70, 18, 11, 22, 340, 3.2)}
-      {agujas(10, 94, 104, 84, 9, 18, 370, 3)}
-      <circle cx="60" cy="70" r="7" fill="#d61f26" />
-      <circle cx="70" cy="77" r="6.4" fill="#b5141b" />
-      <circle cx="57" cy="80" r="6" fill="#e3262b" />
-      <circle cx="58" cy="67.5" r="2" fill="#fff" opacity="0.6" />
-      <circle cx="100" cy="50" r="5.5" fill="#d61f26" />
-      <circle cx="107" cy="56" r="5" fill="#b5141b" />
-    </svg>
+      <Adorno
+        nombre="luces"
+        className="-top-2 right-[120px] w-[200px] lg:right-[170px] lg:w-[260px] rotate-[3deg]"
+      />
+      <Adorno
+        nombre="rama-luces"
+        className="-top-[38px] -right-[58px] w-[220px] lg:-top-[50px] lg:w-[300px] rotate-[-22deg]"
+      />
+      <Adorno
+        nombre="esfera-roja"
+        className="top-[30px] right-[92px] w-[36px] lg:top-[40px] lg:right-[130px] lg:w-[44px]"
+      />
+      <Adorno
+        nombre="esfera-dorada"
+        className="top-[14px] -right-[4px] w-[34px] lg:top-[70px] lg:right-[16px] lg:w-[44px]"
+      />
+    </span>
   );
 }
 
-function RegaloKraft({ className = '' }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 120 124" className={className} aria-hidden="true">
-      <defs>
-        <linearGradient id="dyl-kraft" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0%" stopColor="#ecd0a8" />
-          <stop offset="100%" stopColor="#b8895a" />
-        </linearGradient>
-        <linearGradient id="dyl-cinta" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0%" stopColor="#e3262b" />
-          <stop offset="100%" stopColor="#a5121a" />
-        </linearGradient>
-      </defs>
-      <rect x="12" y="56" width="92" height="66" rx="3" fill="url(#dyl-kraft)" />
-      <rect x="6" y="44" width="104" height="18" rx="3" fill="#f2dab6" />
-      <rect x="51" y="44" width="14" height="78" fill="url(#dyl-cinta)" />
-      <path d="M58 44 C 30 4, 6 24, 32 42 Z" fill="#e3262b" stroke="#9c1018" strokeWidth="1.2" />
-      <path d="M58 44 C 86 4, 110 24, 84 42 Z" fill="#e3262b" stroke="#9c1018" strokeWidth="1.2" />
-      <path d="M40 22 C 46 30, 52 36, 56 42" stroke="#ff8a80" strokeWidth="1.4" fill="none" />
-      <path d="M58 46 L44 70 L50 70 Z M58 46 L72 70 L66 70 Z" fill="#b5141b" />
-      <circle cx="58" cy="43" r="6.5" fill="#c41b22" />
-    </svg>
-  );
-}
-
-/** Nieve de abajo con ramitas; en la pantalla de ingreso, también un regalo */
+/** Nieve al pie de la pantalla con una rama de pino (y un regalo en el ingreso) */
 export function EscenaNieve({
   className = '',
   regalo = false,
@@ -367,21 +224,30 @@ export function EscenaNieve({
 }) {
   return (
     <div
-      className={`pointer-events-none relative w-full ${regalo ? 'h-[120px]' : 'h-[64px]'} ${className}`}
+      className={`pointer-events-none relative overflow-hidden w-full ${regalo ? 'h-[150px]' : 'h-[70px]'} ${className}`}
       aria-hidden="true"
     >
       {regalo ? (
         <>
-          <Ramita className="absolute bottom-10 -left-5 w-24" />
-          <RegaloKraft className="absolute bottom-3 left-2 w-24" />
-          <Ramita espejo className="absolute bottom-3 left-20 w-24" />
-          <Ramita espejo className="absolute bottom-2 -right-4 w-28" />
+          <Adorno
+            nombre="rama-esquina"
+            className="bottom-2 -left-6 w-[110px]"
+            style={{ transform: 'scaleX(-1) rotate(-8deg)' }}
+          />
+          <Adorno nombre="regalo-dorado" className="bottom-3 left-8 w-[104px]" />
+          <Adorno nombre="rama-esquina" className="bottom-0 left-[118px] w-[92px] rotate-[6deg]" />
+          <Adorno nombre="rama-esquina" className="-bottom-2 -right-4 w-[96px]" />
+          <Adorno nombre="copo-2" className="bottom-[70px] right-[32%] w-[34px] opacity-90" />
         </>
       ) : (
-        <Ramita className="absolute -bottom-1 -left-3 w-24" />
+        <Adorno
+          nombre="rama-esquina"
+          className="-bottom-6 -left-5 w-[84px] lg:w-[110px]"
+          style={{ transform: 'scaleX(-1)' }}
+        />
       )}
       <svg
-        className={`absolute bottom-0 inset-x-0 w-full ${regalo ? 'h-16' : 'h-9'}`}
+        className={`absolute bottom-0 inset-x-0 w-full ${regalo ? 'h-12' : 'h-9'}`}
         viewBox="0 0 400 64"
         preserveAspectRatio="none"
       >

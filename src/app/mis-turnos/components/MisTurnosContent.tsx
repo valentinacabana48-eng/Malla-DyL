@@ -33,7 +33,7 @@ import {
   EscenaNieve,
   Estrella,
   FondoNavidad,
-  RamaConLuces,
+  EsquinaNavidad,
   adornoDia,
   useTema,
 } from './DecoracionNavidad';
@@ -319,12 +319,12 @@ function LoginScreen({
 
   return (
     <div
-      className={`relative min-h-[var(--app-height,100dvh)] flex flex-col ${navidad ? '' : 'bg-gradient-to-br from-[#0f2744] via-[#16386a] to-[#1d4ed8]'}`}
+      className={`relative min-h-[var(--app-height,100dvh)] flex flex-col ${navidad ? 'overflow-x-hidden' : 'bg-gradient-to-br from-[#0f2744] via-[#16386a] to-[#1d4ed8]'}`}
     >
       {navidad && (
         <>
           <FondoNavidad />
-          <RamaConLuces className="pointer-events-none absolute top-0 right-0 w-40 z-0" />
+          <EsquinaNavidad />
         </>
       )}
       <div
@@ -1006,7 +1006,7 @@ function Shell({
           {navidad ? (
             <>
               <CieloNoche />
-              <RamaConLuces className="pointer-events-none absolute top-0 right-0 w-44 lg:w-56" />
+              <EsquinaNavidad />
             </>
           ) : (
             <>
