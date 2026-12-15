@@ -237,7 +237,7 @@ export function EscenaNieve({
 }) {
   return (
     <div
-      className={`pointer-events-none relative overflow-hidden w-full ${regalo ? 'h-[160px]' : 'h-[70px]'} ${className}`}
+      className={`pointer-events-none relative overflow-hidden w-full ${regalo ? 'h-[160px]' : 'h-[100px] lg:h-[140px]'} ${className}`}
       aria-hidden="true"
     >
       {regalo ? (
@@ -255,7 +255,7 @@ export function EscenaNieve({
       ) : (
         <Adorno
           nombre="rama-esquina"
-          className="-bottom-6 -left-5 w-[84px] lg:w-[110px]"
+          className="bottom-1 left-0 w-[66px] lg:w-[100px]"
           style={{ transform: 'scaleX(-1)' }}
         />
       )}
@@ -332,44 +332,5 @@ export function Estrella({ className = '' }: { className?: string }) {
         strokeWidth="1.2"
       />
     </svg>
-  );
-}
-
-// ─── Cuenta regresiva ────────────────────────────────────────────────────────
-
-/** Días que faltan para Navidad o Año Nuevo, en una tarjeta de noche con adornos */
-export function CuentaNavidad({ dia }: { dia: number }) {
-  let titulo: string;
-  let texto: string;
-  if (dia < 24) {
-    const n = 25 - dia;
-    titulo = `Faltan ${n} días`;
-    texto = 'para Navidad';
-  } else if (dia === 24) {
-    titulo = '¡Mañana es Navidad!';
-    texto = 'Que lo pases muy lindo';
-  } else if (dia === 25) {
-    titulo = '¡Feliz Navidad!';
-    texto = 'Te deseamos un día lleno de cariño';
-  } else if (dia < 31) {
-    const n = 32 - dia;
-    titulo = `Faltan ${n} días`;
-    texto = 'para Año Nuevo';
-  } else {
-    titulo = '¡Feliz Año Nuevo!';
-    texto = 'Gracias por este año de trabajo';
-  }
-  return (
-    <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0a1d5c] via-[#13388f] to-[#1d55b9] text-white px-5 py-4 min-h-[92px] shadow-[0_12px_30px_-12px_rgba(10,29,92,0.6)]">
-      <Bokeh copos={[{ x: '58%', y: '60%', tam: 14, op: 0.5 }]} />
-      <Adorno nombre="luces" className="-top-4 right-[70px] w-[170px] opacity-90" />
-      <Adorno nombre="rama-esquina" className="-bottom-8 -right-4 w-[96px] rotate-[-14deg]" />
-      <Adorno nombre="esfera-roja" className="top-0 right-[78px] w-[26px]" />
-      <Adorno nombre="esfera-dorada" className="-top-1 right-[44px] w-[24px]" />
-      <div className="relative pt-1 pr-40">
-        <p className="text-[20px] font-extrabold leading-tight">{titulo}</p>
-        <p className="text-[14px] text-blue-100">{texto}</p>
-      </div>
-    </div>
   );
 }

@@ -499,8 +499,8 @@ export default function Solicitudes({
       >
         {navidad && (
           <>
-            <Adorno nombre="rama-esquina" className="-top-7 -right-3 w-[78px] rotate-[200deg]" />
-            <Adorno nombre="esfera-dorada" className="top-0 right-[58px] w-[20px]" />
+            <Adorno nombre="esfera-roja" className="top-0 right-[18px] w-[22px]" />
+            <Adorno nombre="esfera-dorada" className="-top-2 right-[48px] w-[20px]" />
           </>
         )}
         <span className="flex items-center gap-2.5 text-[17px] font-bold text-slate-900">
