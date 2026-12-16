@@ -1,9 +1,9 @@
 'use client';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { X, Layers, Save, FolderOpen, Trash2, RefreshCw, Check } from 'lucide-react';
+import { X, Layers, Save, FolderOpen, Trash2, RefreshCw, Check, Eraser } from 'lucide-react';
 import { getSupabase } from '@/lib/supabase/client';
-import type { ShiftCode, Worker } from '@/context/AppContext';
+import { useAppContext, type ShiftCode, type Worker } from '@/context/AppContext';
 
 // ─── Propuestas de malla ──────────────────────────────────────────────────────
 // Copias guardadas de la malla de un mes (por sucursal) para armar varias versiones,
@@ -158,6 +158,8 @@ export function PropuestasModal({
   const respaldo = lista.find((p) => p.nombre === RESPALDO) || null;
   const [nombre, setNombre] = useState(`Propuesta ${visibles.length + 1}`);
   const [ocupado, setOcupado] = useState(false);
+  const [confirmarLimpiar, setConfirmarLimpiar] = useState(false);
+  const { bulkAssign, bulkAssignSpecialDay } = useAppContext();
   const [confirmar, setConfirmar] = useState<{
     id: string;
     accion: 'abrir' | 'borrar' | 'reemplazar';
@@ -241,11 +243,12 @@ export function PropuestasModal({
     recargar();
   };
 
-  const abrir = async (p: Propuesta) => {
-    setOcupado(true);
+  /**
+   * Si lo que hay en la malla no está guardado en ninguna propuesta, lo guarda como
+   * respaldo para poder volver a eso. false si no se pudo guardar.
+   */
+  const guardarRespaldo = async (): Promise<boolean> => {
     const supabase = getSupabase();
-    // Si lo que hay en la malla no está guardado en ninguna propuesta, se guarda como
-    // respaldo para poder volver a eso
     const foto = fotoActual();
     const guardada = lista.some(
       (x) =>
@@ -264,11 +267,57 @@ export function PropuestasModal({
             nombre: RESPALDO,
             datos: foto,
           });
-      if (error) {
-        setOcupado(false);
-        toast.error('No se pudo guardar un respaldo de la malla. No se abrió la propuesta.');
-        return;
-      }
+      if (error) return false;
+    }
+    return true;
+  };
+
+  /**
+   * Deja la malla en blanco para armar otra propuesta: borra los turnos y los días libres
+   * de estas personas en el mes. Licencias, vacaciones, permisos, cumpleaños y feriados se
+   * quedan, porque son de verdad. Las propuestas guardadas no cambian.
+   */
+  const limpiar = async () => {
+    setOcupado(true);
+    if (!(await guardarRespaldo())) {
+      setOcupado(false);
+      toast.error('No se pudo guardar un respaldo de la malla. No se limpió.');
+      return;
+    }
+    const todos = Array.from({ length: 31 }, (_, i) => i);
+    // Primero los días libres de cada persona, después los turnos
+    await Promise.all(
+      workers.map((w) => {
+        const libres = Object.entries(special[w.id] || {})
+          .filter(([, v]) => v === 'DESCANSO')
+          .map(([k]) => Number(k));
+        return libres.length > 0
+          ? bulkAssignSpecialDay([w.id], libres, null, monthKey)
+          : Promise.resolve();
+      })
+    );
+    const ok = await bulkAssign(
+      workers.map((w) => w.id),
+      todos,
+      null,
+      monthKey
+    );
+    setOcupado(false);
+    setConfirmarLimpiar(false);
+    if (ok) {
+      toast.success('La malla quedó en blanco. Ya puedes armar la otra propuesta.');
+      recargar();
+      onClose();
+    }
+  };
+
+  const abrir = async (p: Propuesta) => {
+    setOcupado(true);
+    const supabase = getSupabase();
+    if (!(await guardarRespaldo())) {
+      setOcupado(false);
+      toast.error('No se pudo guardar un respaldo de la malla. No se abrió la propuesta.');
+      return;
     }
     const { data, error } = await supabase.rpc('abrir_propuesta_malla', { p_id: p.id });
     setOcupado(false);
@@ -464,6 +513,52 @@ export function PropuestasModal({
                   visibles.map((p) => fila(p))
                 )}
                 {respaldo && fila(respaldo, true)}
+              </div>
+
+              <div className="border-t border-border pt-4">
+                {!confirmarLimpiar ? (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmarLimpiar(true)}
+                    disabled={ocupado || mallaVacia || bloqueada}
+                    title={
+                      bloqueada
+                        ? 'La malla está bloqueada'
+                        : mallaVacia
+                          ? 'La malla ya está vacía'
+                          : undefined
+                    }
+                    className="w-full flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold border border-border text-foreground hover:bg-muted/50 disabled:opacity-40"
+                  >
+                    <Eraser size={14} /> Limpiar la malla para empezar otra
+                  </button>
+                ) : (
+                  <div className="rounded-lg bg-amber-50 border border-amber-200 px-3 py-2.5 text-xs text-amber-900">
+                    <p>
+                      Se borran los turnos y los días libres de {workers.length} persona
+                      {workers.length === 1 ? '' : 's'} en {monthLabel}. Las licencias, vacaciones,
+                      permisos y feriados se quedan. Las propuestas guardadas no cambian, y si lo
+                      que hay ahora no está guardado, se guarda solo como «{RESPALDO}».
+                    </p>
+                    <div className="mt-2 flex gap-2 justify-end">
+                      <button
+                        type="button"
+                        onClick={() => setConfirmarLimpiar(false)}
+                        className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-amber-300 bg-white hover:bg-amber-100"
+                      >
+                        Cancelar
+                      </button>
+                      <button
+                        type="button"
+                        disabled={ocupado}
+                        onClick={limpiar}
+                        className="px-3 py-1.5 rounded-lg text-xs font-bold text-white bg-red-600 hover:bg-red-700 disabled:opacity-40"
+                      >
+                        Sí, limpiar
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             </>
           )}
