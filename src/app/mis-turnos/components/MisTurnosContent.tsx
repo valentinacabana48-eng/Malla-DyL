@@ -38,7 +38,6 @@ import {
   OfertinNavidad,
   adornoDia,
   useTema,
-  Adorno,
 } from './DecoracionNavidad';
 import { apagarAvisosAlSalir, useMisTurnosEnVivo } from '@/lib/misTurnosVivo';
 
@@ -583,6 +582,87 @@ function TodayHero({
   );
 }
 
+const VARIANTE_RESUMEN: number = Number(process.env.NEXT_PUBLIC_VARIANTE_RESUMEN || 1);
+
+/** Horas y días del mes en una franja compacta */
+function ResumenMes({
+  navidad,
+  items,
+}: {
+  navidad: boolean;
+  items: [typeof Clock, string, string][];
+}) {
+  const colores = ['text-blue-600', 'text-blue-600', 'text-amber-400 fill-amber-400'];
+  if (VARIANTE_RESUMEN === 2) {
+    // Tres pastillas de color suave, sin bordes
+    const fondos = [
+      'bg-blue-50 text-blue-900',
+      'bg-sky-50 text-sky-900',
+      'bg-amber-50 text-amber-900',
+    ];
+    return (
+      <div className="grid grid-cols-3 gap-2">
+        {items.map(([Icono, valor, texto], n) => (
+          <div
+            key={texto}
+            className={`rounded-2xl px-2 py-2 flex items-center justify-center gap-2 min-w-0 ${fondos[n]}`}
+          >
+            <span className="w-8 h-8 shrink-0 rounded-full bg-white flex items-center justify-center shadow-sm">
+              <Icono size={16} className={colores[n]} aria-hidden="true" />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-[16px] font-extrabold leading-tight whitespace-nowrap">
+                {valor}
+              </span>
+              <span className="block text-[10.5px] leading-tight opacity-75 whitespace-nowrap">
+                {texto}
+              </span>
+            </span>
+          </div>
+        ))}
+      </div>
+    );
+  }
+  if (VARIANTE_RESUMEN === 3) {
+    // Franja azul como el encabezado, con números blancos
+    return (
+      <div
+        className={`rounded-2xl grid grid-cols-3 divide-x divide-white/20 py-2.5 text-white bg-gradient-to-r from-[#13388f] to-[#1d55b9] shadow-[0_10px_24px_-12px_rgba(19,56,143,0.7)] ${navidad ? 'ring-[1.5px] ring-[#d62839]/70' : ''}`}
+      >
+        {items.map(([Icono, valor, texto], n) => (
+          <div key={texto} className="px-1 flex flex-col items-center text-center min-w-0">
+            <p className="flex items-center gap-1 text-[17px] font-extrabold leading-tight whitespace-nowrap">
+              <Icono
+                size={15}
+                className={`shrink-0 ${n === 2 ? 'text-amber-300 fill-amber-300' : 'text-sky-200'}`}
+                aria-hidden="true"
+              />
+              {valor}
+            </p>
+            <p className="text-[11px] leading-tight text-blue-100 whitespace-nowrap">{texto}</p>
+          </div>
+        ))}
+      </div>
+    );
+  }
+  // Una sola tarjeta blanca con tres columnas
+  return (
+    <div
+      className={`bg-white rounded-2xl grid grid-cols-3 divide-x divide-slate-200/80 py-2.5 ${navidad ? 'border-[1.5px] border-[#d62839]/70 shadow-[0_8px_24px_-10px_rgba(30,64,175,0.25)]' : 'border border-white shadow-[0_8px_24px_-10px_rgba(30,64,175,0.25)]'}`}
+    >
+      {items.map(([Icono, valor, texto], n) => (
+        <div key={texto} className="px-1 flex flex-col items-center text-center min-w-0">
+          <p className="flex items-center gap-1 text-[17px] font-extrabold leading-tight text-slate-900 whitespace-nowrap">
+            <Icono size={15} className={`shrink-0 ${colores[n]}`} aria-hidden="true" />
+            {valor}
+          </p>
+          <p className="text-[11px] leading-tight text-slate-500 whitespace-nowrap">{texto}</p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function MonthScreen({
   token,
   data,
@@ -724,32 +804,14 @@ function MonthScreen({
           )}
 
           {/* Horas y días del mes */}
-          <div className="grid grid-cols-3 gap-2.5">
-            {(
-              [
-                [Clock, 'text-blue-600', `${fmtHoras(horasMes)} h`, `Horas en ${mesLargo}`],
-                [CalendarDays, 'text-blue-600', String(diasTrabajo), 'Días con turno'],
-                [Star, 'text-amber-400 fill-amber-400', String(diasLibres), 'Días libres'],
-              ] as const
-            ).map(([Icono, color, valor, texto], n) => (
-              <div
-                key={texto}
-                className={`relative bg-white rounded-2xl px-2 py-2 flex flex-col items-center text-center ${navidad ? 'border-[1.5px] border-[#d62839]/80 shadow-[0_8px_24px_-10px_rgba(30,64,175,0.25)]' : 'border border-white shadow-[0_8px_24px_-10px_rgba(30,64,175,0.25)]'}`}
-              >
-                {navidad && (
-                  <Adorno
-                    nombre={['esfera-roja', 'esfera-dorada', 'copo-2'][n]}
-                    className={`right-2.5 ${n === 2 ? '-top-[7px] w-[14px]' : '-top-[15px] w-[13px]'}`}
-                  />
-                )}
-                <p className="flex items-center gap-1 text-[18px] font-extrabold leading-tight text-slate-900">
-                  <Icono size={17} className={`shrink-0 ${color}`} aria-hidden="true" />
-                  {valor}
-                </p>
-                <p className="text-[11px] leading-tight text-slate-600">{texto}</p>
-              </div>
-            ))}
-          </div>
+          <ResumenMes
+            navidad={navidad}
+            items={[
+              [Clock, `${fmtHoras(horasMes)} h`, 'Horas del mes'],
+              [CalendarDays, String(diasTrabajo), 'Con turno'],
+              [Star, String(diasLibres), 'Libres'],
+            ]}
+          />
           {showNotice && (
             <div className="bg-amber-50 border border-amber-200 rounded-3xl p-4 flex gap-3">
               <span className="w-10 h-10 shrink-0 rounded-xl bg-amber-400 text-amber-950 flex items-center justify-center">
