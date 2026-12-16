@@ -6,6 +6,7 @@ import {
   CalendarDays,
   Download,
   FileSpreadsheet,
+  Layers,
   Grid3x3,
   PenLine,
   Send,
@@ -44,6 +45,7 @@ import MallaMobile from './MallaMobile';
 import { usePublishState, PublishModal } from './PublishMalla';
 import LicenciaModal, { LicenciaAvisos, MESES_CAP } from './LicenciaModal';
 import SugerirMallaModal from './SugerirMallaModal';
+import { usePropuestas, PropuestasModal, PropuestaAbiertaAviso } from './PropuestasMalla';
 
 const DELETED_BIRTHDAYS_KEY = 'malla_deleted_birthdays';
 
@@ -115,6 +117,7 @@ export default function MallaContent() {
   const [showBulkShiftModal, setShowBulkShiftModal] = useState(false);
   const [showLicenciaModal, setShowLicenciaModal] = useState(false);
   const [showSugerir, setShowSugerir] = useState(false);
+  const [showPropuestas, setShowPropuestas] = useState(false);
   // "Hacer turnos nuevos" al volver de licencia: Asignar con esa persona desde el día que vuelve
   const [turnosNuevos, setTurnosNuevos] = useState<{ worker: Worker; fromDay: number } | null>(
     null
@@ -417,6 +420,44 @@ export default function MallaContent() {
     sucursalesPublicadas,
   ]);
 
+  // ─── Propuestas: versiones guardadas de la malla del mes para elegir una ───────
+  // Se guardan las personas de la sucursal, área, cargo, pasillo y bodega elegidos
+  // (sin contar la búsqueda por nombre, el turno ni las horas)
+  const propuestaWorkers = useMemo(
+    () =>
+      workers.filter(
+        (w) =>
+          w.estado === 'Activo' &&
+          seVeEnMes(sucursalesPublicadas, w) &&
+          (selectedAreas.length === 0 || selectedAreas.includes(w.area)) &&
+          (selectedSucursales.length === 0 || selectedSucursales.includes(w.sucursal)) &&
+          (selectedCargos.length === 0 || selectedCargos.includes(w.cargo)) &&
+          (selectedPasillos.length === 0 || selectedPasillos.includes(w.pasillo || '')) &&
+          (selectedBodegas.length === 0 || selectedBodegas.includes(w.bodega || ''))
+      ),
+    [
+      workers,
+      sucursalesPublicadas,
+      selectedAreas,
+      selectedSucursales,
+      selectedCargos,
+      selectedPasillos,
+      selectedBodegas,
+    ]
+  );
+  const propuestaSucursal = useMemo(() => {
+    const s = [...new Set(propuestaWorkers.map((w) => w.sucursal))];
+    return s.length === 1 ? s[0] : null;
+  }, [propuestaWorkers]);
+  const propuestas = usePropuestas(
+    monthLabelToKey(selectedMes),
+    propuestaSucursal,
+    propuestaWorkers,
+    currentMonthSchedule,
+    currentMonthSpecialDays,
+    !isReadonly && monthReady
+  );
+
   // ── Reglas de cumplimiento (una sola fuente: src/lib/compliance.ts) ──
   const complianceByWorker = useMemo(() => {
     const monthKey = monthLabelToKey(selectedMes);
@@ -634,6 +675,15 @@ export default function MallaContent() {
                 onSelect: () => setShowLicenciaModal(true),
                 disabled: isReadonly,
               },
+              {
+                label: 'Propuestas',
+                hint: propuestaSucursal
+                  ? 'Guarda varias versiones del mes para elegir una'
+                  : 'Elige una sola sucursal para usar propuestas',
+                icon: <Layers size={15} />,
+                onSelect: () => setShowPropuestas(true),
+                disabled: isReadonly || !propuestaSucursal || !monthReady,
+              },
             ]}
           />
           <MenuButton
@@ -702,6 +752,13 @@ export default function MallaContent() {
             <strong className="underline">Sugerir malla</strong>
           </span>
         </button>
+      )}
+
+      {!isReadonly && propuestas.abierta && (
+        <PropuestaAbiertaAviso
+          nombre={propuestas.abierta.nombre}
+          onVer={() => setShowPropuestas(true)}
+        />
       )}
 
       {canPublish && publishState.pending.length > 0 && (
@@ -901,6 +958,19 @@ export default function MallaContent() {
           workers={filteredWorkers}
           monthLabel={selectedMes}
           onClose={() => setShowSugerir(false)}
+        />
+      )}
+      {showPropuestas && propuestaSucursal && (
+        <PropuestasModal
+          monthKey={monthLabelToKey(selectedMes)}
+          monthLabel={selectedMes}
+          sucursal={propuestaSucursal}
+          workers={propuestaWorkers}
+          sched={currentMonthSchedule}
+          special={currentMonthSpecialDays}
+          propuestas={propuestas}
+          bloqueada={isLocked}
+          onClose={() => setShowPropuestas(false)}
         />
       )}
       {showLicenciaModal && (
