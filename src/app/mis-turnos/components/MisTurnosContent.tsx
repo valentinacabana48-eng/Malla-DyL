@@ -908,12 +908,15 @@ function MonthScreen({
                           {navidad && isToday && (
                             <GorroPascuero className="pointer-events-none absolute -top-3 -left-2 w-7 -rotate-[24deg]" />
                           )}
-                          {navidad && month === 12 && adornoDia(i + 1) && (
-                            <Estrella className="absolute -top-1.5 -right-1 w-4 h-4" />
+                          {navidad && month === 12 && adornoDia(i + 1) && !isToday && (
+                            <Estrella
+                              className={`absolute -top-1.5 w-4 h-4 ${wasChanged ? '-left-1' : '-right-1'}`}
+                            />
                           )}
                           {wasChanged && (
+                            // En la esquina, por fuera del número
                             <span
-                              className="absolute top-1 right-1 w-2.5 h-2.5 rounded-full bg-red-500 ring-2 ring-white"
+                              className="absolute z-10 -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-red-500 ring-2 ring-white"
                               aria-hidden="true"
                             />
                           )}
@@ -956,7 +959,7 @@ function MonthScreen({
           {selected !== null && selDate && (
             // En el celular sale como ventanita abajo; en el computador, en la columna
             <div
-              className={`fixed inset-x-3 bottom-[76px] z-40 shadow-lg lg:static lg:inset-auto lg:z-auto lg:shadow-sm bg-white rounded-2xl border border-slate-200 pl-3 pr-1 py-1.5 ${vista === 'solicitudes' ? 'hidden lg:flex' : 'flex'} flex-col`}
+              className={`fixed inset-x-3 ${navidad ? 'bottom-[148px]' : 'bottom-[76px]'} z-40 shadow-lg lg:static lg:inset-auto lg:z-auto lg:shadow-sm bg-white rounded-2xl border border-slate-200 pl-3 pr-1 py-1.5 ${vista === 'solicitudes' ? 'hidden lg:flex' : 'flex'} flex-col`}
             >
               <div className="flex items-center gap-2 min-w-0">
                 <span
