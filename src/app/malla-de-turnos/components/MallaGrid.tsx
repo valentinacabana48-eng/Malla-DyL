@@ -979,7 +979,7 @@ function FloatingShiftPanel({
                   title={info?.start ? `${info.start}–${info.end}` : c}
                   className={`flex flex-col items-center leading-tight px-2 py-0.5 rounded-lg text-[10px] font-bold border transition-all ${
                     isActive
-                      ? 'border-emerald-500 ring-2 ring-emerald-300 shadow-sm ' +
+                      ? 'border-emerald-500 ring-1 ring-inset ring-emerald-500 ' +
                         (info?.colorClass || '')
                       : 'border-transparent hover:border-border/60 ' +
                         (info?.colorClass || 'bg-slate-100 text-slate-700')
