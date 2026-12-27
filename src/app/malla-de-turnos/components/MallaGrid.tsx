@@ -664,7 +664,7 @@ function BlockModeCell({
 
   return (
     <td
-      className={`border-r border-border/50 px-0.5 py-1 min-w-[52px] text-center relative cursor-pointer select-none transition-all
+      className={`border-r border-border/50 px-0.5 py-0.5 min-w-[44px] text-center relative cursor-pointer select-none transition-all
         ${
           isSelected
             ? 'ring-2 ring-inset ring-emerald-500 bg-emerald-50/60'
@@ -675,7 +675,7 @@ function BlockModeCell({
       title={isSelected ? 'Clic para deseleccionar' : 'Clic para seleccionar'}
     >
       <div
-        className={`inline-flex flex-col items-center px-1 py-0.5 rounded text-[10px] font-bold leading-tight w-full ${isSelected ? 'opacity-70' : ''} ${baseClass}`}
+        className={`inline-flex flex-col items-center px-0.5 py-0.5 rounded text-[10px] font-bold leading-tight w-full ${isSelected ? 'opacity-70' : ''} ${baseClass}`}
       >
         {content}
       </div>
