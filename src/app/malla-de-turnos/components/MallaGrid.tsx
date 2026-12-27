@@ -807,7 +807,11 @@ function FloatingShiftPanel({
     >
       <div
         className={`bg-card border-2 shadow-2xl rounded-2xl flex flex-col ${dragging ? 'cursor-grabbing border-emerald-400' : 'border-border'}`}
-        style={{ width: 400, maxWidth: 'calc(100vw - 16px)', maxHeight: `calc(100vh - ${pos.y + 12}px)` }}
+        style={{
+          width: 400,
+          maxWidth: 'calc(100vw - 16px)',
+          maxHeight: `calc(100vh - ${pos.y + 12}px)`,
+        }}
       >
         {/* ── Header ── */}
         <div className="border-b border-border/60 bg-muted/30">
