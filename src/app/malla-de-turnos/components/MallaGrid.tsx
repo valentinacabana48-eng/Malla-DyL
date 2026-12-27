@@ -721,7 +721,7 @@ function FloatingShiftPanel({
 
   // Initialize position: top-center of viewport
   useEffect(() => {
-    const panelW = 480;
+    const panelW = 400;
     const x = Math.max(8, (window.innerWidth - panelW) / 2);
     const y = 12;
     setPos({ x, y });
@@ -729,7 +729,7 @@ function FloatingShiftPanel({
   }, []);
 
   const clampPos = useCallback((x: number, y: number) => {
-    const panelW = panelRef.current?.offsetWidth || 480;
+    const panelW = panelRef.current?.offsetWidth || 400;
     const panelH = panelRef.current?.offsetHeight || 52;
     const maxX = window.innerWidth - panelW - 8;
     const maxY = window.innerHeight - panelH - 8;
@@ -807,7 +807,11 @@ function FloatingShiftPanel({
     >
       <div
         className={`bg-card border-2 shadow-2xl rounded-2xl flex flex-col ${dragging ? 'cursor-grabbing border-emerald-400' : 'border-border'}`}
-        style={{ minWidth: 320, maxWidth: 520, maxHeight: `calc(100vh - ${pos.y + 12}px)` }}
+        style={{
+          width: 400,
+          maxWidth: 'calc(100vw - 16px)',
+          maxHeight: `calc(100vh - ${pos.y + 12}px)`,
+        }}
       >
         {/* ── Header ── */}
         <div className="border-b border-border/60 bg-muted/30">
@@ -936,99 +940,66 @@ function FloatingShiftPanel({
           </div>
         </div>
 
-        {/* ── Hour groups ── */}
-        <div className="px-2 py-2 flex flex-col gap-1 flex-1 min-h-0 overflow-y-auto">
+        {/* ── Horas: una fila de botones; al tocar una se ven sus turnos ── */}
+        <div className="px-3 pt-2 pb-2 flex flex-wrap gap-1">
           {[...groups.entries()].map(([hourLabel, codes]) => {
             const isOpen = openHour === hourLabel;
-            const hourNum = hourLabel === '—' ? '—' : hourLabel.replace(':00', '');
-
+            const hasActive = activeShift != null && codes.includes(activeShift);
+            const hourNum = hourLabel === '—' ? 'Sin hora' : hourLabel.replace(':00', '');
             return (
-              // shrink-0: con muchos turnos los grupos no se aplastan (antes escondían turnos)
-              <div
-                key={`fp-grp-${hourLabel}`}
-                className="shrink-0 rounded-xl border border-border/50 overflow-hidden"
+              <button
+                key={`fp-hr-${hourLabel}`}
+                onClick={() => setOpenHour(isOpen ? null : hourLabel)}
+                title={`${codes.length} turno${codes.length !== 1 ? 's' : ''}`}
+                className={`min-w-[30px] px-1.5 py-0.5 rounded-lg text-[12px] font-bold border transition-colors ${
+                  isOpen
+                    ? 'bg-secondary text-white border-secondary'
+                    : hasActive
+                      ? 'bg-emerald-50 text-emerald-700 border-emerald-400'
+                      : 'bg-card text-foreground border-border/60 hover:bg-muted/50'
+                }`}
               >
-                {/* Hour header button */}
-                <button
-                  onClick={() => setOpenHour(isOpen ? null : hourLabel)}
-                  className={`w-full flex items-center gap-2 px-3 py-1.5 text-left transition-colors ${
-                    isOpen ? 'bg-secondary/10 border-b border-border/40' : 'hover:bg-muted/40'
-                  }`}
-                >
-                  <span
-                    className={`text-sm font-bold min-w-[28px] ${isOpen ? 'text-secondary' : 'text-foreground'}`}
-                  >
-                    {hourNum}
-                  </span>
-                  <span className="text-[10px] text-muted-foreground flex-1">
-                    {hourLabel === '—'
-                      ? 'Sin hora'
-                      : `${codes.length} turno${codes.length !== 1 ? 's' : ''}`}
-                  </span>
-                  {/* Preview chips (collapsed) */}
-                  {!isOpen && (
-                    <div className="flex items-center gap-0.5 flex-wrap max-w-[200px]">
-                      {codes.slice(0, 4).map((c) => {
-                        const info = shifts[c];
-                        return (
-                          <span
-                            key={`prev-${c}`}
-                            className={`px-1.5 py-0 rounded-full text-[10px] font-bold border border-transparent ${info?.colorClass || 'bg-slate-100 text-slate-600'}`}
-                          >
-                            {c.toUpperCase()}
-                          </span>
-                        );
-                      })}
-                      {codes.length > 4 && (
-                        <span className="text-[10px] text-muted-foreground">
-                          +{codes.length - 4}
-                        </span>
-                      )}
-                    </div>
-                  )}
-                  <span className="text-[10px] text-muted-foreground ml-1">
-                    {isOpen ? '▲' : '▼'}
-                  </span>
-                </button>
-
-                {/* Expanded shift pills */}
-                {isOpen && (
-                  <div className="flex flex-wrap gap-1.5 px-3 py-2 bg-muted/10">
-                    {codes.map((c) => {
-                      const info = shifts[c];
-                      const isActive = activeShift === c;
-                      return (
-                        <button
-                          key={`fp-shift-${c}`}
-                          onClick={() =>
-                            onSelectShift(
-                              isActive ? (undefined as unknown as ShiftCode) : (c as ShiftCode)
-                            )
-                          }
-                          title={info?.start ? `${info.start}–${info.end}` : c}
-                          className={`flex flex-col items-center px-2.5 py-1 rounded-xl text-[11px] font-bold border transition-all ${
-                            isActive
-                              ? 'border-emerald-500 ring-2 ring-emerald-300 scale-105 shadow-sm ' +
-                                (info?.colorClass || '')
-                              : 'border-transparent hover:border-border/60 hover:scale-105 ' +
-                                (info?.colorClass || 'bg-slate-100 text-slate-700')
-                          }`}
-                        >
-                          <span>{c.toUpperCase()}</span>
-                          {info?.start && (
-                            <span className="text-[9px] font-normal opacity-70">
-                              {info.start}–{info.end}
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
+                {hourNum}
+              </button>
             );
           })}
         </div>
+
+        {/* Turnos de la hora elegida */}
+        {openHour !== null && groups.has(openHour) && (
+          <div
+            className="mx-2 mb-2 flex flex-wrap gap-1 p-1.5 rounded-xl border border-border/50 bg-muted/10 overflow-y-auto min-h-0"
+            style={{ maxHeight: 170 }}
+          >
+            {groups.get(openHour)!.map((c) => {
+              const info = shifts[c];
+              const isActive = activeShift === c;
+              return (
+                <button
+                  key={`fp-shift-${c}`}
+                  onClick={() =>
+                    onSelectShift(isActive ? (undefined as unknown as ShiftCode) : (c as ShiftCode))
+                  }
+                  title={info?.start ? `${info.start}–${info.end}` : c}
+                  className={`flex flex-col items-center leading-tight px-2 py-0.5 rounded-lg text-[10px] font-bold border transition-all ${
+                    isActive
+                      ? 'border-emerald-500 ring-1 ring-inset ring-emerald-500 ' +
+                        (info?.colorClass || '')
+                      : 'border-transparent hover:border-border/60 ' +
+                        (info?.colorClass || 'bg-slate-100 text-slate-700')
+                  }`}
+                >
+                  <span>{c.toUpperCase()}</span>
+                  {info?.start && (
+                    <span className="text-[9px] font-normal opacity-70">
+                      {info.start}–{info.end}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );
