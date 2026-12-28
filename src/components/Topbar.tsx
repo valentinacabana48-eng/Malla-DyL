@@ -12,11 +12,13 @@ import {
   Download,
   ClipboardCheck,
   CalendarClock,
+  Calculator,
 } from 'lucide-react';
 import { useAppContext } from '@/context/AppContext';
 import { useAuth } from '@/context/AuthContext';
 import { useInstallPrompt, useIosInstallable } from '@/lib/pwa';
 import IosInstallModal from './IosInstallModal';
+import CalculadoraHoras from './CalculadoraHoras';
 
 interface TopbarProps {
   onMenuToggle: () => void;
@@ -37,6 +39,7 @@ export default function Topbar({ onMenuToggle, onChangeBranch }: TopbarProps) {
   const iosInstallable = useIosInstallable();
   const [showIosInstall, setShowIosInstall] = useState(false);
   const canInstall = !!installApp || iosInstallable;
+  const [showCalculadora, setShowCalculadora] = useState(false);
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -136,10 +139,21 @@ export default function Topbar({ onMenuToggle, onChangeBranch }: TopbarProps) {
             </div>
           )}
 
+          {/* Calculadora de horas */}
+          <button
+            type="button"
+            onClick={() => setShowCalculadora(true)}
+            className="ml-auto hidden lg:flex items-center gap-1.5 px-2.5 lg:px-3 py-2 lg:py-1.5 rounded-lg text-xs font-semibold text-foreground hover:bg-muted border border-border transition-all duration-150"
+            title="Calculadora de horas"
+          >
+            <Calculator className="w-[18px] h-[18px] lg:w-3 lg:h-3" />
+            <span className="hidden lg:block">Calcular horas</span>
+          </button>
+
           {/* Pasar a "Mis turnos" (la app de las trabajadoras) */}
           <Link
             href="/mis-turnos"
-            className="ml-auto hidden lg:flex items-center gap-1.5 px-2.5 lg:px-3 py-2 lg:py-1.5 rounded-lg text-xs font-semibold text-foreground hover:bg-muted border border-border transition-all duration-150"
+            className="hidden lg:flex items-center gap-1.5 px-2.5 lg:px-3 py-2 lg:py-1.5 rounded-lg text-xs font-semibold text-foreground hover:bg-muted border border-border transition-all duration-150"
             title="Ir a Mis turnos"
           >
             <CalendarClock className="w-[18px] h-[18px] lg:w-3 lg:h-3" />
@@ -170,6 +184,7 @@ export default function Topbar({ onMenuToggle, onChangeBranch }: TopbarProps) {
         </div>
       )}
       {showIosInstall && <IosInstallModal onClose={() => setShowIosInstall(false)} />}
+      {showCalculadora && <CalculadoraHoras onClose={() => setShowCalculadora(false)} />}
     </header>
   );
 }
