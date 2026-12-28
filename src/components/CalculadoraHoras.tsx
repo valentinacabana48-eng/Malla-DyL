@@ -28,8 +28,12 @@ const CLAVE = 'dyl-calculadora-horas';
 interface Dia {
   entrada: string;
   salida: string;
-  /** Minutos de colación, como texto del campo */
-  colacion: string;
+  /** Hora en que sale a colación */
+  colIni?: string;
+  /** Hora en que vuelve de colación */
+  colFin?: string;
+  /** Minutos de colación (versión anterior, solo para semanas ya guardadas) */
+  colacion?: string;
 }
 
 interface Guardado {
@@ -38,9 +42,24 @@ interface Guardado {
   semanas?: Record<string, Dia[]>;
 }
 
-const diaVacio = (): Dia => ({ entrada: '', salida: '', colacion: '' });
+const diaVacio = (): Dia => ({ entrada: '', salida: '', colIni: '', colFin: '' });
 const semanaVacia = () => DIAS.map(diaVacio);
-const estaVacia = (s: Dia[]) => s.every((d) => !d.entrada && !d.salida && !d.colacion);
+const estaVacia = (s: Dia[]) =>
+  s.every((d) => !d.entrada && !d.salida && !d.colIni && !d.colFin && !d.colacion);
+
+/** Minutos entre dos horas (si la segunda es menor, pasa la medianoche) */
+function minutosEntre(desde: string, hasta: string): number {
+  const [dh, dm] = desde.split(':').map(Number);
+  const [hh, hm] = hasta.split(':').map(Number);
+  const mins = hh * 60 + hm - (dh * 60 + dm);
+  return mins < 0 ? mins + 24 * 60 : mins;
+}
+
+/** Minutos de colación de un día: de la hora en que sale a la hora en que vuelve */
+function minutosColacion(d: Dia): number {
+  if (d.colIni && d.colFin) return minutosEntre(d.colIni, d.colFin);
+  return Number(d.colacion) || 0;
+}
 
 function leer(): Guardado {
   try {
@@ -88,10 +107,7 @@ export function minutosTrabajados(
   colacion: number
 ): number | null {
   if (!entrada || !salida) return null;
-  const [eh, em] = entrada.split(':').map(Number);
-  const [sh, sm] = salida.split(':').map(Number);
-  let mins = sh * 60 + sm - (eh * 60 + em);
-  if (mins <= 0) mins += 24 * 60;
+  const mins = minutosEntre(entrada, salida) || 24 * 60;
   return Math.max(0, mins - (colacion > 0 ? colacion : 0));
 }
 
@@ -123,16 +139,22 @@ export default function CalculadoraHoras({ onClose }: { onClose: () => void }) {
   };
 
   const cambiar = (i: number, campo: keyof Dia, valor: string) =>
-    guardarSemana(semana.map((d, j) => (j === i ? { ...d, [campo]: valor } : d)));
+    guardarSemana(
+      semana.map((d, j) => {
+        if (j !== i) return d;
+        const nuevo = { ...d, [campo]: valor };
+        // Al anotar las horas de colación deja de contar los minutos de la versión anterior
+        if (campo === 'colIni' || campo === 'colFin') delete nuevo.colacion;
+        return nuevo;
+      })
+    );
 
   const cambiarContrato = (h: number) => {
     setContrato(h);
     escribir({ ...leer(), contrato: h });
   };
 
-  const resultados = semana.map((d) =>
-    minutosTrabajados(d.entrada, d.salida, Number(d.colacion) || 0)
-  );
+  const resultados = semana.map((d) => minutosTrabajados(d.entrada, d.salida, minutosColacion(d)));
   const diasTrabajados = resultados.filter((r): r is number => r !== null);
   const total = diasTrabajados.reduce((a, b) => a + b, 0);
   const diferencia = total - contrato * 60;
@@ -213,55 +235,78 @@ export default function CalculadoraHoras({ onClose }: { onClose: () => void }) {
             </button>
           </div>
 
-          <div className="grid grid-cols-[4.75rem_1fr_1fr_3.5rem] gap-2 text-xs font-semibold text-muted-foreground mb-1">
-            <span />
-            <span>Entrada</span>
-            <span>Salida</span>
-            <span>Colación</span>
-          </div>
           <div className="flex flex-col gap-2">
             {semana.map((d, i) => {
               const r = resultados[i];
+              const col = minutosColacion(d);
               const fecha = masDias(lunes, i);
+              const dia = DIAS[i].toLowerCase();
               return (
-                <div key={DIAS[i]}>
-                  <div className="grid grid-cols-[4.75rem_1fr_1fr_3.5rem] gap-2 items-center">
-                    <span className="leading-tight">
-                      <span className="block text-sm font-semibold text-foreground">{DIAS[i]}</span>
-                      <span className="block text-xs text-muted-foreground">
+                <div key={DIAS[i]} className="rounded-xl border border-border px-3 py-2.5">
+                  <div className="flex items-baseline justify-between gap-2 mb-2">
+                    <span className="text-sm font-semibold text-foreground">
+                      {DIAS[i]}{' '}
+                      <span className="text-xs font-normal text-muted-foreground">
                         {fecha.getDate()} {MESES_CORTOS[fecha.getMonth()]}
                       </span>
                     </span>
-                    <input
-                      type="time"
-                      value={d.entrada}
-                      onChange={(e) => cambiar(i, 'entrada', e.target.value)}
-                      className={input}
-                      aria-label={`Entrada del ${DIAS[i].toLowerCase()}`}
-                    />
-                    <input
-                      type="time"
-                      value={d.salida}
-                      onChange={(e) => cambiar(i, 'salida', e.target.value)}
-                      className={input}
-                      aria-label={`Salida del ${DIAS[i].toLowerCase()}`}
-                    />
-                    <input
-                      type="number"
-                      inputMode="numeric"
-                      min={0}
-                      step={5}
-                      placeholder="min"
-                      value={d.colacion}
-                      onChange={(e) => cambiar(i, 'colacion', e.target.value)}
-                      className={input}
-                      aria-label={`Minutos de colación del ${DIAS[i].toLowerCase()}`}
-                    />
+                    {r !== null && (
+                      <span className="text-sm font-bold text-foreground">
+                        {textoHoras(r)}
+                        {r % 60 !== 0 && (
+                          <span className="text-xs font-normal text-muted-foreground">
+                            {' '}
+                            · {decimal(r)} h
+                          </span>
+                        )}
+                      </span>
+                    )}
                   </div>
-                  {r !== null && (
-                    <p className="text-xs mt-0.5 ml-[5.25rem] text-muted-foreground">
-                      <span className="font-semibold text-foreground">{textoHoras(r)}</span>
-                      {r % 60 !== 0 && ` · ${decimal(r)} h`}
+                  <div className="grid grid-cols-2 gap-x-2 gap-y-1.5">
+                    <label className="text-xs text-muted-foreground">
+                      Entrada
+                      <input
+                        type="time"
+                        value={d.entrada}
+                        onChange={(e) => cambiar(i, 'entrada', e.target.value)}
+                        className={`${input} mt-0.5`}
+                        aria-label={`Entrada del ${dia}`}
+                      />
+                    </label>
+                    <label className="text-xs text-muted-foreground">
+                      Salida
+                      <input
+                        type="time"
+                        value={d.salida}
+                        onChange={(e) => cambiar(i, 'salida', e.target.value)}
+                        className={`${input} mt-0.5`}
+                        aria-label={`Salida del ${dia}`}
+                      />
+                    </label>
+                    <label className="text-xs text-muted-foreground">
+                      Sale a colación
+                      <input
+                        type="time"
+                        value={d.colIni ?? ''}
+                        onChange={(e) => cambiar(i, 'colIni', e.target.value)}
+                        className={`${input} mt-0.5`}
+                        aria-label={`Sale a colación el ${dia}`}
+                      />
+                    </label>
+                    <label className="text-xs text-muted-foreground">
+                      Vuelve de colación
+                      <input
+                        type="time"
+                        value={d.colFin ?? ''}
+                        onChange={(e) => cambiar(i, 'colFin', e.target.value)}
+                        className={`${input} mt-0.5`}
+                        aria-label={`Vuelve de colación el ${dia}`}
+                      />
+                    </label>
+                  </div>
+                  {col > 0 && (
+                    <p className="text-xs mt-1.5 text-muted-foreground">
+                      Colación de {textoHoras(col)}, ya descontada
                     </p>
                   )}
                 </div>
