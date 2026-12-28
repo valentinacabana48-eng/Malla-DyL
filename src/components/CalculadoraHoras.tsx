@@ -1,7 +1,8 @@
 'use client';
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { X, Calculator, Copy, ChevronLeft, ChevronRight } from 'lucide-react';
-import { HORAS_OPTIONS } from '@/context/AppContext';
+import { HORAS_OPTIONS, NON_WORKING_TYPES, useAppContext } from '@/context/AppContext';
+import { shiftNetHours } from '@/lib/compliance';
 
 // Calculadora de horas por semana, para llevar el control de las horas propias:
 // se escribe la entrada, la salida y la colación de cada día (lunes a domingo) y
@@ -32,12 +33,16 @@ interface Dia {
   colIni?: string;
   /** Hora en que vuelve de colación */
   colFin?: string;
+  /** Horas que tenía programadas ese día, como texto del campo ("8" o "7,5") */
+  tenia?: string;
   /** Minutos de colación (versión anterior, solo para semanas ya guardadas) */
   colacion?: string;
 }
 
 interface Guardado {
   contrato?: number;
+  /** Persona de la malla con la que se comparan las horas */
+  persona?: string;
   /** Semanas por su lunes ("2026-12-28") */
   semanas?: Record<string, Dia[]>;
 }
@@ -45,7 +50,7 @@ interface Guardado {
 const diaVacio = (): Dia => ({ entrada: '', salida: '', colIni: '', colFin: '' });
 const semanaVacia = () => DIAS.map(diaVacio);
 const estaVacia = (s: Dia[]) =>
-  s.every((d) => !d.entrada && !d.salida && !d.colIni && !d.colFin && !d.colacion);
+  s.every((d) => !d.entrada && !d.salida && !d.colIni && !d.colFin && !d.colacion && !d.tenia);
 
 /** Minutos entre dos horas (si la segunda es menor, pasa la medianoche) */
 function minutosEntre(desde: string, hasta: string): number {
@@ -53,6 +58,20 @@ function minutosEntre(desde: string, hasta: string): number {
   const [hh, hm] = hasta.split(':').map(Number);
   const mins = hh * 60 + hm - (dh * 60 + dm);
   return mins < 0 ? mins + 24 * 60 : mins;
+}
+
+/** Minutos que anotó a mano que tenía ese día, o null si no lo anotó */
+function minutosTeniaAMano(d: Dia): number | null {
+  const n = parseFloat((d.tenia ?? '').replace(',', '.'));
+  return Number.isFinite(n) && n >= 0 ? Math.round(n * 60) : null;
+}
+
+/** Turno de la malla de un día */
+interface TurnoMalla {
+  /** "09:00 a 18:00", "Libre" o el nombre del día especial */
+  texto: string;
+  /** Minutos netos (sin colación) */
+  mins: number;
 }
 
 /** Minutos de colación de un día: de la hora en que sale a la hora en que vuelve */
@@ -129,6 +148,48 @@ export default function CalculadoraHoras({ onClose }: { onClose: () => void }) {
   const [semanas, setSemanas] = useState<Record<string, Dia[]>>(() => leer().semanas ?? {});
   const semana = semanas[clave] ?? semanaVacia();
   const [contrato, setContrato] = useState<number>(() => leer().contrato ?? 42);
+  const [persona, setPersona] = useState<string>(() => leer().persona ?? '');
+  const { workers, shifts, scheduleData, specialDays, ensureMonths } = useAppContext();
+
+  const personas = useMemo(
+    () =>
+      workers
+        .filter((w) => w.estado === 'Activo' || w.id === persona)
+        .sort((a, b) => a.name.localeCompare(b.name, 'es')),
+    [workers, persona]
+  );
+
+  // Meses de la semana que se ve (una semana puede tocar dos meses)
+  const mesesSemana = useMemo(
+    () => [...new Set([0, 6].map((n) => iso(masDias(lunes, n)).slice(0, 7)))],
+    [lunes]
+  );
+  useEffect(() => {
+    if (persona) void ensureMonths(mesesSemana);
+  }, [persona, mesesSemana, ensureMonths]);
+
+  const turnosMalla: (TurnoMalla | null)[] = DIAS.map((_, i) => {
+    if (!persona) return null;
+    const f = iso(masDias(lunes, i));
+    const mk = f.slice(0, 7);
+    const idx = Number(f.slice(8)) - 1;
+    const especial = specialDays[mk]?.[persona]?.[idx];
+    if (especial) {
+      const tipo = NON_WORKING_TYPES.find((t) => t.code === especial);
+      return { texto: tipo?.label ?? especial, mins: 0 };
+    }
+    const code = scheduleData[mk]?.[persona]?.[idx];
+    if (!code) return null;
+    if (code === 'DESC' || code === 'NOT') return { texto: 'Libre', mins: 0 };
+    const sh = shifts[code];
+    if (!sh) return null;
+    return { texto: `${sh.start} a ${sh.end}`, mins: Math.round(shiftNetHours(sh) * 60) };
+  });
+
+  const cambiarPersona = (id: string) => {
+    setPersona(id);
+    escribir({ ...leer(), persona: id });
+  };
 
   const guardarSemana = (s: Dia[]) => {
     const nuevas = { ...semanas };
@@ -158,6 +219,18 @@ export default function CalculadoraHoras({ onClose }: { onClose: () => void }) {
   const diasTrabajados = resultados.filter((r): r is number => r !== null);
   const total = diasTrabajados.reduce((a, b) => a + b, 0);
   const diferencia = total - contrato * 60;
+
+  // Extra contra las horas que tenía cada día (solo los días con las dos cosas anotadas)
+  // Lo anotado a mano manda; si no, lo de la malla
+  const tenias = semana.map((d, i) => minutosTeniaAMano(d) ?? turnosMalla[i]?.mins ?? null);
+  const conTenia = semana
+    .map((_, i) => i)
+    .filter((i) => tenias[i] !== null && resultados[i] !== null);
+  const totalTenia = conTenia.reduce((a, i) => a + (tenias[i] as number), 0);
+  const extraSemana = conTenia.reduce(
+    (a, i) => a + (resultados[i] as number) - (tenias[i] as number),
+    0
+  );
 
   // Copia el horario del lunes a los días de martes a viernes que estén vacíos
   const lun = semana[0];
@@ -235,6 +308,21 @@ export default function CalculadoraHoras({ onClose }: { onClose: () => void }) {
             </button>
           </div>
 
+          <label className="flex items-center gap-2 text-sm text-muted-foreground mb-3">
+            <span className="shrink-0">Comparar con la malla de</span>
+            <select
+              value={persona}
+              onChange={(e) => cambiarPersona(e.target.value)}
+              className="flex-1 min-w-0 px-2 py-1.5 rounded-lg border border-border bg-background text-sm text-foreground"
+            >
+              <option value="">Nadie (lo escribo yo)</option>
+              {personas.map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.name}
+                </option>
+              ))}
+            </select>
+          </label>
           <div className="flex flex-col gap-2">
             {semana.map((d, i) => {
               const r = resultados[i];
@@ -309,6 +397,29 @@ export default function CalculadoraHoras({ onClose }: { onClose: () => void }) {
                       Colación de {textoHoras(col)}, ya descontada
                     </p>
                   )}
+                  <div className="mt-2 flex items-center gap-2">
+                    <label className="text-xs text-muted-foreground flex items-center gap-2 whitespace-nowrap">
+                      Horas que tenía
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        placeholder={turnosMalla[i] ? decimal(turnosMalla[i]!.mins) : 'ej. 8'}
+                        value={d.tenia ?? ''}
+                        onChange={(e) => cambiar(i, 'tenia', e.target.value)}
+                        className={`${input.replace('w-full ', '')} w-20`}
+                        aria-label={`Horas que tenía el ${dia}`}
+                      />
+                    </label>
+                    {r !== null && tenias[i] !== null && (
+                      <TextoExtra mins={r - (tenias[i] as number)} />
+                    )}
+                  </div>
+                  {turnosMalla[i] && (
+                    <p className="text-xs mt-1 text-muted-foreground">
+                      En la malla: {turnosMalla[i]!.texto}
+                      {turnosMalla[i]!.mins > 0 && ` (${textoHoras(turnosMalla[i]!.mins)})`}
+                    </p>
+                  )}
                 </div>
               );
             })}
@@ -347,6 +458,12 @@ export default function CalculadoraHoras({ onClose }: { onClose: () => void }) {
               Borrar semana
             </button>
           </div>
+          {conTenia.length > 0 && (
+            <p className="mt-3 text-sm text-muted-foreground">
+              Tenía {textoHoras(totalTenia)} en {conTenia.length}{' '}
+              {conTenia.length === 1 ? 'día' : 'días'} · <TextoExtra mins={extraSemana} grande />
+            </p>
+          )}
           <div className="mt-3 flex items-center gap-2 text-sm flex-wrap">
             <label htmlFor="calculadora-contrato" className="text-muted-foreground">
               Contrato de
@@ -376,7 +493,7 @@ export default function CalculadoraHoras({ onClose }: { onClose: () => void }) {
                 {diferencia === 0
                   ? 'Justo lo del contrato'
                   : diferencia > 0
-                    ? `Sobran ${textoHoras(diferencia)}`
+                    ? `Extra ${textoHoras(diferencia)}`
                     : `Faltan ${textoHoras(-diferencia)}`}
               </span>
             )}
@@ -384,5 +501,16 @@ export default function CalculadoraHoras({ onClose }: { onClose: () => void }) {
         </div>
       </div>
     </div>
+  );
+}
+
+/** "Extra 1 h" en verde, "Faltaron 30 min" en ámbar, "Sin extra" en gris */
+function TextoExtra({ mins, grande }: { mins: number; grande?: boolean }) {
+  const tam = grande ? 'text-sm' : 'text-xs whitespace-nowrap';
+  if (mins === 0) return <span className={`${tam} text-muted-foreground`}>Sin extra</span>;
+  return mins > 0 ? (
+    <span className={`${tam} font-semibold text-green-700`}>Extra {textoHoras(mins)}</span>
+  ) : (
+    <span className={`${tam} font-semibold text-amber-700`}>Faltaron {textoHoras(-mins)}</span>
   );
 }
