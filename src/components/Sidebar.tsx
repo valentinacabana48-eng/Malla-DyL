@@ -21,6 +21,7 @@ import {
   Download,
   LogOut,
   HandCoins,
+  Calculator,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { setVista, useVistaActual } from '@/lib/vista';
@@ -28,6 +29,7 @@ import { routePerm } from '@/lib/permisos';
 import { usePendingRequests } from '@/hooks/usePendingRequests';
 import { useInstallPrompt, useIosInstallable } from '@/lib/pwa';
 import IosInstallModal from './IosInstallModal';
+import CalculadoraHoras from './CalculadoraHoras';
 
 const navItems: {
   label: string;
@@ -58,6 +60,7 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
   const installApp = useInstallPrompt();
   const iosInstallable = useIosInstallable();
   const [showIosInstall, setShowIosInstall] = useState(false);
+  const [showCalculadora, setShowCalculadora] = useState(false);
   const canInstall = !!installApp || iosInstallable;
   const vista = useVistaActual();
   const pendingRequests = usePendingRequests();
@@ -182,6 +185,14 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
           <CalendarClock size={18} className="shrink-0" />
           <span className="text-sm font-medium">Ir a Mis turnos</span>
         </Link>
+        <button
+          type="button"
+          onClick={() => setShowCalculadora(true)}
+          className="flex items-center gap-3 px-3 py-2.5 rounded-xl sidebar-nav-hover text-white/70 hover:text-white"
+        >
+          <Calculator size={18} className="shrink-0" />
+          <span className="text-sm font-medium">Calculadora de horas</span>
+        </button>
         {canInstall && (
           <button
             type="button"
@@ -209,6 +220,8 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
       {/* Fuera del menú: dentro del menú deslizable el aviso quedaría del ancho del menú */}
       {showIosInstall &&
         createPortal(<IosInstallModal onClose={() => setShowIosInstall(false)} />, document.body)}
+      {showCalculadora &&
+        createPortal(<CalculadoraHoras onClose={() => setShowCalculadora(false)} />, document.body)}
 
       {/* Bottom */}
       <div className="px-2.5 pb-5 flex flex-col gap-3 border-t border-white/[0.07] pt-4">
