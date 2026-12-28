@@ -13,6 +13,7 @@ import {
   type Worker,
 } from '@/context/AppContext';
 import { imprimirHoja, tipoLabel } from '@/app/malla-de-turnos/components/LicenciaModal';
+import { imprimirHojaPermiso, type HojaPermiso } from '@/lib/hojaPermiso';
 
 // Solicitudes que las trabajadoras hacen desde Mis turnos: día libre o cambio de turno.
 // Al aprobar, la base de datos cambia la malla de ese día y lo publica al tiro en Mis turnos.
@@ -55,6 +56,8 @@ const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', '
 // Cómo queda un día libre o permiso al aprobar
 type Dia = 'DESC' | 'CUMPLEANOS' | TipoAusencia;
 const ESPECIAL = ['CUMPLEANOS', 'VACACIONES'];
+// Lo que lleva hoja para firmar
+const HOJA = ['PERMISO_CG', 'PERMISO_SG', 'VACACIONES'];
 const diaLabel = (d: Dia) => (d === 'CUMPLEANOS' ? 'Cumpleaños' : tipoLabel(d as TipoAusencia));
 
 const fmtHoras = (h: number) => (Math.round(h * 10) / 10).toString().replace('.', ',');
@@ -951,6 +954,32 @@ export default function SolicitudesContent() {
                         imprimirHoja(permisoDe(r)!, w, {
                           fecha: r.created_at.slice(0, 10),
                           autorizada: (r.resolved_at ?? r.created_at).slice(0, 10),
+                        })
+                      }
+                      className="self-start flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border text-sm font-semibold hover:bg-muted/50"
+                    >
+                      <Printer size={15} />
+                      Imprimir hoja de permiso
+                    </button>
+                  )}
+                {/* Pendiente: la hoja sale con lo que se eligió, sin marcar la resolución */}
+                {r.status === 'pendiente' &&
+                  !pre &&
+                  (r.tipo === 'libre' || r.tipo === 'permiso') &&
+                  pick.turno === 'DESC' &&
+                  HOJA.includes(pick.dia) && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        imprimirHojaPermiso({
+                          nombre: w?.name ?? '',
+                          cargo: w?.cargo || w?.role || '',
+                          area: w?.area ?? '',
+                          tipo: pick.dia as HojaPermiso['tipo'],
+                          desde: r.fecha,
+                          hasta: esRango(r) ? r.hasta! : r.fecha,
+                          observacion: r.motivo,
+                          fecha: r.created_at.slice(0, 10),
                         })
                       }
                       className="self-start flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border text-sm font-semibold hover:bg-muted/50"
