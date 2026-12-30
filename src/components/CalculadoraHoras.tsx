@@ -1,6 +1,6 @@
 'use client';
 import React, { useState } from 'react';
-import { X, Calculator, Copy, ChevronLeft, ChevronRight } from 'lucide-react';
+import { X, Calculator, Copy, ChevronLeft, ChevronRight, ClipboardPaste } from 'lucide-react';
 import { HORAS_OPTIONS } from '@/context/AppContext';
 
 // Calculadora de horas por semana, para llevar el control de las horas propias:
@@ -111,6 +111,67 @@ export function minutosTrabajados(
   return Math.max(0, mins - (colacion > 0 ? colacion : 0));
 }
 
+/**
+ * Lee horas pegadas, una línea por día: la fecha y después las horas.
+ *   "16/11 08:25 15:56 16:37 19:20" → entrada, sale a colación, vuelve, salida
+ *   "21/11 09:18 13:53"             → entrada y salida
+ * Si la fecha no trae año, toma el año más cercano hacia atrás (no una fecha futura).
+ */
+export function leerPegado(
+  texto: string,
+  hoy = new Date()
+): {
+  dias: { fecha: string; dia: Dia }[];
+  malas: string[];
+} {
+  const dias: { fecha: string; dia: Dia }[] = [];
+  const malas: string[] = [];
+  for (const linea of texto.split(/\r?\n/)) {
+    if (!linea.trim()) continue;
+    const f = linea.match(/(\d{1,2})[/-](\d{1,2})(?:[/-](\d{2,4}))?/);
+    if (!f) {
+      malas.push(linea.trim());
+      continue;
+    }
+    const d = Number(f[1]);
+    const m = Number(f[2]);
+    let y = f[3] ? Number(f[3]) : hoy.getFullYear();
+    if (y < 100) y += 2000;
+    if (!f[3] && new Date(y, m - 1, d) > hoy) y -= 1;
+    const fecha = new Date(y, m - 1, d);
+    if (m < 1 || m > 12 || fecha.getDate() !== d) {
+      malas.push(linea.trim());
+      continue;
+    }
+    const resto = linea.slice((f.index ?? 0) + f[0].length);
+    const horas = [...resto.matchAll(/(\d{1,2}):(\d{2})/g)]
+      .filter((h) => Number(h[1]) < 24 && Number(h[2]) < 60)
+      .map((h) => `${h[1].padStart(2, '0')}:${h[2]}`);
+    if (horas.length === 0) continue; // día libre
+    if (horas.length !== 2 && horas.length !== 4) {
+      malas.push(linea.trim());
+      continue;
+    }
+    const [a, b, c, e] = horas;
+    dias.push({
+      fecha: iso(fecha),
+      dia:
+        horas.length === 2
+          ? { entrada: a, salida: b, colIni: '', colFin: '' }
+          : { entrada: a, colIni: b, colFin: c, salida: e },
+    });
+  }
+  return { dias, malas };
+}
+
+/** Lunes de la semana de una fecha "2026-11-18" */
+function lunesDe(fecha: string): Date {
+  const [y, m, d] = fecha.split('-').map(Number);
+  const x = new Date(y, m - 1, d);
+  x.setDate(x.getDate() - ((x.getDay() + 6) % 7));
+  return x;
+}
+
 /** 510 → "8 h 30 min" */
 export function textoHoras(mins: number): string {
   const h = Math.floor(mins / 60);
@@ -129,6 +190,9 @@ export default function CalculadoraHoras({ onClose }: { onClose: () => void }) {
   const [semanas, setSemanas] = useState<Record<string, Dia[]>>(() => leer().semanas ?? {});
   const semana = semanas[clave] ?? semanaVacia();
   const [contrato, setContrato] = useState<number>(() => leer().contrato ?? 42);
+  const [pegando, setPegando] = useState(false);
+  const [pegado, setPegado] = useState('');
+  const [avisoPegado, setAvisoPegado] = useState('');
 
   const guardarSemana = (s: Dia[]) => {
     const nuevas = { ...semanas };
@@ -166,6 +230,34 @@ export default function CalculadoraHoras({ onClose }: { onClose: () => void }) {
     guardarSemana(
       semana.map((d, i) => (i >= 1 && i <= 4 && !d.entrada && !d.salida ? { ...lun } : d))
     );
+
+  // Llena los días con las horas pegadas (pueden ser de varias semanas)
+  const usarPegado = () => {
+    const { dias, malas } = leerPegado(pegado);
+    if (dias.length === 0) {
+      setAvisoPegado('No encontré horas. Escribe una línea por día: la fecha y después las horas.');
+      return;
+    }
+    const nuevas = { ...semanas };
+    for (const { fecha, dia } of dias) {
+      const lun = lunesDe(fecha);
+      const k = iso(lun);
+      const [y, m, d] = fecha.split('-').map(Number);
+      const i = Math.round((new Date(y, m - 1, d).getTime() - lun.getTime()) / 86400000);
+      const s = [...(nuevas[k] ?? semanaVacia())];
+      s[i] = dia;
+      nuevas[k] = s;
+    }
+    setSemanas(nuevas);
+    escribir({ ...leer(), semanas: nuevas });
+    setLunes(lunesDe(dias[0].fecha));
+    setPegado('');
+    setPegando(false);
+    setAvisoPegado(
+      `Listo: ${dias.length} ${dias.length === 1 ? 'día' : 'días'}.` +
+        (malas.length ? ` No entendí: ${malas.join(' · ')}` : '')
+    );
+  };
 
   const esEstaSemana = clave === iso(lunesDeHoy());
   const input =
@@ -234,6 +326,52 @@ export default function CalculadoraHoras({ onClose }: { onClose: () => void }) {
               <ChevronRight size={18} />
             </button>
           </div>
+
+          {pegando ? (
+            <div className="rounded-xl border border-blue-200 bg-blue-50/50 px-3 py-2.5 mb-3">
+              <label htmlFor="calculadora-pegar" className="text-xs text-muted-foreground">
+                Una línea por día: la fecha y las horas (entrada, sale a colación, vuelve y salida,
+                o solo entrada y salida)
+              </label>
+              <textarea
+                id="calculadora-pegar"
+                value={pegado}
+                onChange={(e) => setPegado(e.target.value)}
+                rows={6}
+                placeholder={'16/11 08:25 15:56 16:37 19:20\n21/11 09:18 13:53'}
+                className={`${input} mt-1 font-mono`}
+              />
+              <div className="flex gap-2 mt-2">
+                <button
+                  type="button"
+                  onClick={usarPegado}
+                  className="px-3 py-2 rounded-lg text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700"
+                >
+                  Llenar los días
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPegando(false)}
+                  className="px-3 py-2 rounded-lg text-sm font-semibold text-muted-foreground hover:bg-muted border border-border"
+                >
+                  Cancelar
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setPegando(true);
+                setAvisoPegado('');
+              }}
+              className="mb-3 flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold text-blue-700 hover:bg-blue-50 border border-blue-200"
+            >
+              <ClipboardPaste size={16} />
+              Pegar horas
+            </button>
+          )}
+          {avisoPegado && <p className="text-xs text-muted-foreground -mt-1 mb-3">{avisoPegado}</p>}
 
           <div className="flex flex-col gap-2">
             {semana.map((d, i) => {
