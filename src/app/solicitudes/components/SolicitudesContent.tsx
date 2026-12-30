@@ -86,6 +86,17 @@ function fechaText(iso: string) {
   return `${DOW[new Date(y, m - 1, d).getDay()]} ${d} ${MONTHS[m - 1]}${year}`;
 }
 
+// Día y hora en que ella hizo la solicitud (hora de Chile del computador o celular)
+function pedidaText(ts: string) {
+  const x = new Date(ts);
+  if (isNaN(x.getTime())) return '';
+  const iso = `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(
+    x.getDate()
+  ).padStart(2, '0')}`;
+  const hora = `${String(x.getHours()).padStart(2, '0')}:${String(x.getMinutes()).padStart(2, '0')}`;
+  return `${fechaText(iso)}, ${hora}`;
+}
+
 // Para buscar por nombre sin importar tildes ni mayúsculas
 const normalizar = (t: string) =>
   t
@@ -742,6 +753,11 @@ export default function SolicitudesContent() {
                     </p>
                   )}
                   {r.motivo && <p className="text-muted-foreground mt-0.5">«{r.motivo}»</p>}
+                  {r.created_at && (
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      Pedida el {pedidaText(r.created_at)}
+                    </p>
+                  )}
                   {r.tipo === 'intercambio' && (r.companeras_no?.length ?? 0) > 0 && (
                     <p className="text-xs text-muted-foreground mt-0.5">
                       No aceptaron:{' '}
